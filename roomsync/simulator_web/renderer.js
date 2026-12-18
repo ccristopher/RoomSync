@@ -69,6 +69,7 @@ uniform vec3  uAccentB;
 uniform float uSongEnergy;
 uniform float uPlayProgress;
 uniform float uMonitorDim;
+uniform float uRoomFill;
 uniform float uShowOpticsOverlay;
 uniform sampler2D uArtworkTex;
 uniform float uHasArtwork;
@@ -381,6 +382,8 @@ vec3 evaluateBedroomLighting(vec3 P, vec3 N, vec3 V, vec3 albedo, float roughnes
 
   // Subtle ambient room dark floor (deep nocturnal bedroom ambience)
   totalDiff += albedo * vec3(0.009, 0.011, 0.015);
+  // Light the horizontal surfaces without flattening fixture spill on the walls.
+  totalDiff += albedo * vec3(1.0, 0.86, 0.72) * uRoomFill * (0.012 + 0.10 * max(N.y, 0.0));
 
   // -------------------------------------------------------------------------
   // 1. GOVEE H6076 FLOOR LAMP (7 Individually Addressable Vertical Segments)
@@ -1200,6 +1203,7 @@ export class BedroomRenderer {
       songEnergy: gl.getUniformLocation(sp, "uSongEnergy"),
       playProgress: gl.getUniformLocation(sp, "uPlayProgress"),
       monitorDim: gl.getUniformLocation(sp, "uMonitorDim"),
+      roomFill: gl.getUniformLocation(sp, "uRoomFill"),
       artworkTex: gl.getUniformLocation(sp, "uArtworkTex"),
       hasArtwork: gl.getUniformLocation(sp, "uHasArtwork"),
     };
@@ -1286,6 +1290,7 @@ export class BedroomRenderer {
     gl.uniform1f(this.uScene.songEnergy, extras.songEnergy);
     gl.uniform1f(this.uScene.playProgress, extras.playProgress);
     gl.uniform1f(this.uScene.monitorDim, extras.monitorDim);
+    gl.uniform1f(this.uScene.roomFill, extras.roomFill ?? 0);
 
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, this.artworkTex);

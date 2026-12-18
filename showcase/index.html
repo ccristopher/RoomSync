@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101114">
+<title>RoomSync</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body class="studio-view console-view">
+<div class="app showcase" data-theme="dark">
+<main class="instrument">
+  <header class="header">
+    <div class="identity"><h1 class="wordmark">roomsync</h1></div>
+  </header>
+  <div class="display-column">
+    <div class="atmosphere room">
+      <img id="poster" src="./room.webp" alt="RoomSync's studio with a floor lamp and desk lit during a sample show">
+      <canvas id="room" aria-hidden="true" hidden></canvas>
+    </div>
+    <div class="transport" role="group" aria-label="Playback">
+      <div id="artwork"></div>
+      <div class="mode-selector playback-key">
+        <button id="play" class="transport-icon" type="button" aria-label="Play" data-action="play" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path data-icon="play" d="M8 4.8v14.4L20 12Z" fill="currentColor"/>
+            <path data-icon="pause" d="M8 5v14m8-14v14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <path data-icon="replay" d="M4 11a8 8 0 1 1 1 5m-1-5V5m0 6h6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="track">
+        <div class="track-line track-selector" role="group" aria-label="Track">
+          <button type="button" data-track="afterglow" aria-pressed="true">Afterglow</button>
+          <button type="button" data-track="night-drive" aria-pressed="false">Night Drive</button>
+        </div>
+        <p>RoomSync</p>
+      </div>
+      <button id="mute" class="theme-button transport-icon" type="button" aria-label="Mute" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 9v6h4l5 4V5L7 9Z"/>
+          <path data-icon="sound" d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+          <path data-icon="muted" d="m16 10 4 4m0-4-4 4"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div class="score-title"><span class="master-time" aria-hidden="true"><b id="time-elapsed">0:00</b><span id="time-duration"> / 0:24</span></span></div>
+  <div id="score"></div>
+  <p id="status" role="status" hidden></p>
+  <audio id="audio" preload="metadata"></audio>
+</main>
+</div>
+<script type="module" src="../design/instrument-web-prototype/src/ShowcaseScore.tsx"></script>
+<script type="module" src="./player.js"></script>
+</body>
+</html>

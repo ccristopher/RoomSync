@@ -1,0 +1,60 @@
+name: Browser showcase
+
+on:
+  pull_request:
+    paths:
+      - "showcase/**"
+      - "design/instrument-web-prototype/**"
+      - "tools/build_showcase.py"
+      - "roomsync/**"
+      - ".github/workflows/showcase.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Deploy the verified showcase to GitHub Pages
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build the showcase interface
+        working-directory: design/instrument-web-prototype
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec vite build --config vite.showcase.config.ts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.3"
+      - run: python -m pip install -r requirements.txt -c constraints.txt
+      - run: python -m tools.build_showcase
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/showcase
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
