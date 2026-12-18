@@ -27,6 +27,34 @@ py -m venv .venv_ml
 
 ## Common Developer Commands
 
+### Build the Browser Showcase
+
+In the frontend directory, install dependencies and run
+`pnpm exec vite build --config vite.showcase.config.ts`.
+Then run `.\.venv\Scripts\python.exe -m tools.build_showcase` from the repository root.
+The builder synthesizes two original tracks and samples their Maestro fixture
+output into `dist/showcase`. Serve that directory over HTTP for local review.
+The **Browser showcase** workflow uploads a Pages artifact and only deploys
+when manually dispatched with `publish` enabled.
+
+### Build the Windows Release
+
+Build the React console with `pnpm run build` in the frontend directory first.
+From the repository root, run `./installer/build.ps1` with Python 3.14.3 x64
+and Inno Setup 6.7.3 available. Use `-Python` and `-Iscc` to pass their paths.
+The **Build Windows installer** workflow produces the same two release assets
+under `dist`, the installer and the wheel.
+
+Test the release on clean Windows 10 and 11 x64 profiles, including a missing
+WebView2 runtime. Test a failed checkpoint download and retry, an uncached
+Cider listen, replay, and an upgrade with an existing saved show. Keep the
+unsigned Windows prompt visible in the setup guide once confirmed.
+
+Update the v0.1.0 release note with “Beat This! is required for live automatic
+show generation. The v0.1.0 setup uses a separate ML environment and model
+checkpoint.” Verify the new asset and Pages URLs before directing readers
+to them.
+
 ### Run the Desktop App (Hardware-Free)
 
 ```powershell

@@ -31,7 +31,7 @@ WASAPI Loopback ─────┤      │   ├── Playback Clock & Content
 
 ### 2. Autopilot Runtime & Playback Policy
 
-- [`roomsync/autopilot.py`](../roomsync/autopilot.py) coordinates Cider polling, show lookup, mode selection (`concert` vs `album-art`), Chill modulation (`roomsync/chill.py`), power gating (`roomsync/power_control.py`), fixture trims, color locks, and live hot-swapping when newly generated shows publish.
+- [`roomsync/autopilot.py`](../roomsync/autopilot.py) coordinates Cider polling, show lookup, mode selection (`concert` vs `album-art`), Chill modulation (`roomsync/chill.py`), power gating (`roomsync/power_control.py`), fixture trims, and live hot-swapping when newly generated shows publish.
 - [`roomsync/fixture_lifecycle.py`](../roomsync/fixture_lifecycle.py) runs fixture connect/disconnect work asynchronously with per-device generation tracking so stale connection completions cannot override newer user disconnects and slow BLE operations cannot stall the render loop.
 - [`roomsync/hardware_lock.py`](../roomsync/hardware_lock.py) provides a shared Windows named mutex guaranteeing exclusive physical hardware ownership.
 

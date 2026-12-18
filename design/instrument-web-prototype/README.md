@@ -6,7 +6,7 @@ React 19 + TypeScript + Vite control console for RoomSync Desktop. It connects t
 
 - **Reactive WebGL Atmosphere** — Live shader background responding to reported fixture colors, BPM, and musical energy, with automatic static fallback and full `prefers-reduced-motion` / `?reduceMotion` support.
 - **Mode & Policy Controls** — Switch between Concert and Album Art modes, toggle Chill policy, control global lighting power, and toggle automatic Maestro generation.
-- **Master Dimmer & Fixture Controls** — Precision rotary master brightness dial, per-fixture brightness trims, color locks, and connect/disconnect controls with coalesced command queues and authoritative receipts.
+- **Master Dimmer & Fixture Controls** — Precision rotary master brightness dial, per-fixture brightness limits, mute/rename controls, and connect/disconnect controls with coalesced command queues and authoritative receipts.
 - **Interactive Score Scrubber** — Visualizes active concert sections and cue energy along the song timeline.
 - **Offline Demo Mode** — Open `/?demo` to explore the console with simulated playback and zero network calls.
 

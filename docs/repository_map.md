@@ -22,7 +22,7 @@
 - `window_frame.py` — Borderless Windows DWM titlebar and drag-region helpers
 - `state_api.py` — Loopback-only HTTP State API (`127.0.0.1`) with bearer token auth and bounded command receipts
 - `preferences.py` — Atomic validation and persistence for user preferences
-- `autopilot.py` — Main real-time lighting orchestrator (Cider playback tracking, mode arbitration, trims, color locks, hot-swap)
+- `autopilot.py` — Main real-time lighting orchestrator (Cider playback tracking, mode arbitration, trims, hot-swap)
 - `autopilot_cache.py` — Verified show cache with exact-identity-first lookup
 - `autopilot_console.py` — Human-readable runtime activity log stream
 - `fixture_lifecycle.py` — Generation-tracked asynchronous connect/disconnect manager
