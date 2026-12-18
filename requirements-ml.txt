@@ -1,0 +1,29 @@
+# RoomSync - Optional Experimental Machine Learning Dependencies
+# =============================================================================
+# IMPORTANT NOTICE:
+# RoomSync normal operation (Autopilot, Cider sync, Concert mode, State API, Web
+# UI) DOES NOT require ML dependencies, PyTorch, or GPU hardware.
+#
+# These dependencies are strictly for the optional ML rhythm-tracking pipeline
+# (CPJKU Beat This! deep neural network) used during live automatic generation.
+#
+# Verified baseline: Windows 10/11 x64, Python 3.14.3.
+# Install into an isolated environment (.venv_ml):
+#   py -m pip install -r requirements-ml.txt
+#
+# Checkpoint Prerequisite:
+#   Beat This! inference requires the pretrained checkpoint file:
+#     ~/.cache/torch/hub/checkpoints/beat_this-final0.ckpt (~81 MB)
+#   RoomSync will NEVER download model weights over the internet during runtime.
+#   If the checkpoint is missing, experimental generation raises RuntimeError.
+# =============================================================================
+
+# Include all core application dependencies
+-r requirements.txt
+
+# Deep learning framework (CPU inference verified on Windows Python 3.14.3):
+torch>=2.0.0
+torchaudio>=2.0.0
+
+# CPJKU Beat This! deep rhythm & beat tracking neural network:
+beat-this>=1.1.0

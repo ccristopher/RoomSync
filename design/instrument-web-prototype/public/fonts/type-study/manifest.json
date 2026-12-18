@@ -1,0 +1,69 @@
+[
+  {
+    "family": "barlow",
+    "package": "@fontsource/barlow",
+    "version": "5.3.0",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/barlow/-/barlow-5.3.0.tgz",
+    "files": [
+      {
+        "file": "barlow-latin-400-normal.woff2",
+        "sha256": "b0a8ad37ac45f5fb22ced461576db72e44e295107aad7a9c8a7a4bad728fd03b",
+        "bytes": 22196
+      },
+      {
+        "file": "barlow-latin-500-normal.woff2",
+        "sha256": "cd759df8ef9efc98fee14307b4eb5ba27f08b1f8f2f3ad2872432e25c89907a8",
+        "bytes": 22008
+      },
+      {
+        "file": "barlow-latin-600-normal.woff2",
+        "sha256": "4b52ddd4836b592df0e4832b8286956883cdc651b015126bdd18f184b7f90cc3",
+        "bytes": 22772
+      }
+    ]
+  },
+  {
+    "family": "instrument-sans",
+    "package": "@fontsource/instrument-sans",
+    "version": "5.3.0",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/instrument-sans/-/instrument-sans-5.3.0.tgz",
+    "files": [
+      {
+        "file": "instrument-sans-latin-400-normal.woff2",
+        "sha256": "9a91efaa3599a6ef01b2f49e9ec670e3a2f39baeef09c73198f1052cf3bb0850",
+        "bytes": 16860
+      },
+      {
+        "file": "instrument-sans-latin-500-normal.woff2",
+        "sha256": "9d3547da16d950d12a677c772a3ff9b69846e60e7dcd1b5efd540993f7286532",
+        "bytes": 17232
+      },
+      {
+        "file": "instrument-sans-latin-600-normal.woff2",
+        "sha256": "efb770916eda95a0e31d80cccde9651d4e8617010b21220e9f227c4820d675da",
+        "bytes": 17408
+      }
+    ]
+  },
+  {
+    "family": "ibm-plex-mono",
+    "package": "@fontsource/ibm-plex-mono",
+    "version": "5.3.0",
+    "license": "OFL-1.1",
+    "source": "https://registry.npmjs.org/@fontsource/ibm-plex-mono/-/ibm-plex-mono-5.3.0.tgz",
+    "files": [
+      {
+        "file": "ibm-plex-mono-latin-400-normal.woff2",
+        "sha256": "08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7",
+        "bytes": 14708
+      },
+      {
+        "file": "ibm-plex-mono-latin-500-normal.woff2",
+        "sha256": "01d285447409c8a588692162439a038b8cbd7871309ee20267b0d2d91c6e8e22",
+        "bytes": 14888
+      }
+    ]
+  }
+]

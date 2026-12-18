@@ -1,0 +1,18 @@
+# RoomSync - Development & Linting Dependencies
+# =============================================================================
+# Python environment verified on Windows 10/11 x64 (Python 3.12+ / 3.14).
+#
+# Install with:
+#   py -m pip install -r requirements-dev.txt -c constraints.txt
+# =============================================================================
+
+# Include all core application dependencies
+-r requirements.txt
+
+# Fast Python linter & formatter (configured in pyproject.toml):
+ruff>=0.8.0,<1.0
+
+# Testing:
+#   - RoomSync test suite runs using the standard library unittest discovery:
+#     python -m unittest discover -s tests -p "test_*.py"
+#   - No third-party test runners are required.

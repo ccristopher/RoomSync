@@ -1,0 +1,46 @@
+/* The Music layout keeps the original dial, light effects and raised keys. */
+.hybrid-view .header { min-height: 56px; margin-bottom: 16px; }
+.hybrid-view .header-tools { gap: 20px; }
+.hybrid-view .mode-selector { padding: 6px; gap: 8px; }
+.hybrid-view .mode-selector button {
+  height: 44px;
+  min-width: 96px;
+  padding: 0 16px;
+  gap: 8px;
+  text-transform: none;
+  font: 600 15px 'RS Barlow';
+  letter-spacing: 0;
+}
+.hybrid-view .mode-selector button:disabled { opacity: .75; }
+.hybrid-view .system-status {
+  opacity: 1;
+  min-width: 0;
+  font: 500 14px 'RS Barlow';
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.hybrid-view .power-key { font: 500 14px 'RS Barlow'; gap: 8px; }
+.hybrid-view #master-title { font: 500 17px 'RS Barlow'; text-transform: none; letter-spacing: 0; }
+.hybrid-view .track p { font-size: 15px; letter-spacing: 0; }
+.hybrid-view .transport { gap: 12px; margin-top: 0; }
+.hybrid-view .master-time,
+.hybrid-view .channel-reading { font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.hybrid-view .master-time { font-size: 13px; }
+.hybrid-view .score-refined .score-sections { font: 500 14px 'RS Barlow'; color: var(--muted); }
+.hybrid-view .score-sections > span[data-current=true] { color: var(--accent); font-weight: 600; }
+.hybrid-view .channel-select { padding-inline: 16px; }
+.hybrid-view .channel-status { margin-top: 4px; font-size: 14px; }
+.hybrid-view .channel-reading small { font-size: 13px; }
+.hybrid-view .channel-port { left: 16px; font-size: 12px; }
+.hybrid-view .channel-latch { right: 16px; color: var(--ink); }
+
+@media (max-width: 760px) {
+  .hybrid-view .header-tools { gap: 8px; }
+  .hybrid-view .mode-selector button { min-width: 72px; padding: 0 8px; height: 40px; gap: 6px; font-size: 14px; }
+  .hybrid-view .score-refined .score-sections { font-size: 12px; }
+  .hybrid-view .channel-select { padding-inline: 12px; }
+}
+@media (max-width: 384px) {
+  .hybrid-view .header-tools { gap: 4px; }
+}

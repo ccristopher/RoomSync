@@ -1,0 +1,327 @@
+{
+  "version": "1.0",
+  "title": "RoomSync Expressive Lighting Effects Showcase",
+  "artist": "RoomSync Concert Ensemble",
+  "duration_s": 24.5,
+  "metadata": {
+    "description": "Showcases Atmospheric Bloom, Vertical Color Sweep, Twinkle/Starlight, and Impact/Blackout.",
+    "mode": "standalone_demonstration"
+  },
+  "sections": [
+    {
+      "name": "1. Atmospheric Opening",
+      "start_s": 0.0,
+      "end_s": 7.0,
+      "description": "Royal purple and golden halo mood, expanding with Atmospheric Bloom.",
+      "palette_name": "Twilight Bloom"
+    },
+    {
+      "name": "2. Segmental Color Motion",
+      "start_s": 7.0,
+      "end_s": 12.0,
+      "description": "H6076 vertical color sweep upward while room maintains warm copper wash.",
+      "palette_name": "Cyan Ascending"
+    },
+    {
+      "name": "3. Intimate Starlight Passage",
+      "start_s": 12.0,
+      "end_s": 19.0,
+      "description": "Deep midnight blue wash with subtle celestial starlight shimmering across lamp segments.",
+      "palette_name": "Midnight Starlight"
+    },
+    {
+      "name": "4. The Drop Impact & Blackout",
+      "start_s": 19.0,
+      "end_s": 24.0,
+      "description": "Pre-drop tension build, 100 ms blackout dip, coordinated neon flash impact and graceful resolve.",
+      "palette_name": "Neon Impact"
+    }
+  ],
+  "cues": [
+    {
+      "time_s": 0.0,
+      "label": "Baseline Scene Dwell (Twilight Copper)",
+      "section": "1. Atmospheric Opening",
+      "transition_s": 1.5,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            60,
+            15,
+            90
+          ],
+          "brightness": 45
+        },
+        "h617a": {
+          "color": [
+            0,
+            130,
+            160
+          ],
+          "brightness": 35
+        },
+        "zengge": {
+          "color": [
+            160,
+            70,
+            15
+          ],
+          "brightness": 45
+        }
+      }
+    },
+    {
+      "time_s": 2.5,
+      "label": "Atmospheric Bloom (Expansive Celestial Opening)",
+      "section": "1. Atmospheric Opening",
+      "transition_s": 0.0,
+      "easing": "smoothstep",
+      "devices": {},
+      "cue_type": "bloom",
+      "effect_config": {
+        "type": "bloom",
+        "duration": 3.5,
+        "target_devices": [
+          "all"
+        ],
+        "intensity": 85,
+        "easing": "smoothstep",
+        "params": {
+          "peak_intensity": 85,
+          "color_shift": [
+            150,
+            40,
+            230
+          ],
+          "attack_curve": "smoothstep",
+          "release_curve": "smoothstep",
+          "attack_ratio": 0.4,
+          "hold_ratio": 0.2,
+          "release_ratio": 0.4
+        }
+      }
+    },
+    {
+      "time_s": 7.0,
+      "label": "Post-Bloom Settle & Counter-Color Dwell",
+      "section": "2. Segmental Color Motion",
+      "transition_s": 1.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            40,
+            10,
+            75
+          ],
+          "brightness": 40
+        },
+        "h617a": {
+          "color": [
+            0,
+            140,
+            150
+          ],
+          "brightness": 45
+        },
+        "zengge": {
+          "color": [
+            170,
+            60,
+            10
+          ],
+          "brightness": 40
+        }
+      }
+    },
+    {
+      "time_s": 8.5,
+      "label": "Vertical Color Sweep (Arctic Cyan Upward Wave)",
+      "section": "2. Segmental Color Motion",
+      "transition_s": 0.0,
+      "easing": "smoothstep",
+      "devices": {},
+      "cue_type": "sweep",
+      "effect_config": {
+        "type": "sweep",
+        "duration": 2.0,
+        "target_devices": [
+          "h6076"
+        ],
+        "intensity": 95,
+        "easing": "smoothstep",
+        "color": [
+          0,
+          240,
+          255
+        ],
+        "params": {
+          "direction": "up",
+          "wave_width": 2.0,
+          "trail_decay": 0.5,
+          "color": [
+            0,
+            240,
+            255
+          ]
+        }
+      }
+    },
+    {
+      "time_s": 11.5,
+      "label": "Transition to Deep Midnight Blue Atmosphere",
+      "section": "3. Intimate Starlight Passage",
+      "transition_s": 1.5,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            10,
+            20,
+            70
+          ],
+          "brightness": 30
+        },
+        "h617a": {
+          "color": [
+            0,
+            30,
+            50
+          ],
+          "brightness": 20
+        },
+        "zengge": {
+          "color": [
+            100,
+            35,
+            15
+          ],
+          "brightness": 35
+        }
+      }
+    },
+    {
+      "time_s": 13.0,
+      "label": "Twinkle / Starlight (Sparse Scattered Celestial Stars)",
+      "section": "3. Intimate Starlight Passage",
+      "transition_s": 0.0,
+      "easing": "smoothstep",
+      "devices": {},
+      "cue_type": "twinkle",
+      "effect_config": {
+        "type": "twinkle",
+        "duration": 6.0,
+        "target_devices": [
+          "h6076"
+        ],
+        "intensity": 100,
+        "easing": "smoothstep",
+        "params": {
+          "density": 0.3,
+          "min_brightness": 25,
+          "max_brightness": 65,
+          "twinkle_duration": 1.4,
+          "random_seed": 108,
+          "color_variation": "starlight"
+        }
+      }
+    },
+    {
+      "time_s": 19.0,
+      "label": "Pre-Drop Tension Build & Anticipation",
+      "section": "4. The Drop Impact & Blackout",
+      "transition_s": 1.5,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            120,
+            15,
+            80
+          ],
+          "brightness": 60
+        },
+        "h617a": {
+          "color": [
+            150,
+            20,
+            30
+          ],
+          "brightness": 60
+        },
+        "zengge": {
+          "color": [
+            180,
+            30,
+            10
+          ],
+          "brightness": 60
+        }
+      }
+    },
+    {
+      "time_s": 20.5,
+      "label": "Impact / Blackout (350 ms Dip -> Coordinated Neon Impact)",
+      "section": "4. The Drop Impact & Blackout",
+      "transition_s": 0.0,
+      "easing": "smoothstep",
+      "devices": {},
+      "cue_type": "impact",
+      "effect_config": {
+        "type": "impact",
+        "duration": 1.05,
+        "target_devices": [
+          "all"
+        ],
+        "intensity": 100,
+        "easing": "smoothstep",
+        "params": {
+          "blackout_duration": 0.35,
+          "impact_intensity": 100,
+          "impact_color": [
+            0,
+            240,
+            255
+          ],
+          "hold_duration": 0.25,
+          "decay_duration": 0.45,
+          "decay_easing": "smoothstep"
+        }
+      }
+    },
+    {
+      "time_s": 21.5,
+      "label": "Drop Swell & Outro Resolve",
+      "section": "4. The Drop Impact & Blackout",
+      "transition_s": 2.5,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            15,
+            60,
+            180
+          ],
+          "brightness": 70
+        },
+        "h617a": {
+          "color": [
+            255,
+            170,
+            20
+          ],
+          "brightness": 70
+        },
+        "zengge": {
+          "color": [
+            180,
+            15,
+            150
+          ],
+          "brightness": 70
+        }
+      }
+    }
+  ]
+}

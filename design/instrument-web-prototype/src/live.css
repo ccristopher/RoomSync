@@ -1,0 +1,26 @@
+/* Availability only; approved layout, tokens and component surfaces live in their original stylesheets. */
+.system-status[data-connection=connected] .hardware-led{background:var(--green)}
+.system-status[data-connection=connecting] .hardware-led{background:var(--accent)}
+.system-status[data-connection=disconnected] .hardware-led,.system-status[data-connection=stale] .hardware-led,.system-status[data-connection=unsupported] .hardware-led{background:#bd604e}
+.dial[aria-disabled=true],.atmosphere[aria-disabled=true]{cursor:default}
+.artwork-thumb>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2}
+.artwork-thumb>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:3;opacity:0;pointer-events:none;transition:opacity 220ms ease}
+.artwork-thumb>video[data-ready=true]{opacity:1}
+@media(prefers-reduced-motion:reduce){.artwork-thumb>video{display:none!important}}
+.app[data-reduced-motion=true] .artwork-thumb>video{display:none!important}
+.score-unavailable{position:absolute;right:0;bottom:2px;color:var(--muted);font-size:10px}
+.channel-touchplate input:disabled{opacity:.65}
+
+/* Recording uses the shared clockwise dot-highlight orbit, with a fixed grid. */
+.app .matrix-signal[data-phase=failed]{color:#bd604e}
+.app .matrix-signal[data-phase=failed] .signal-pip{color:#bd604e}
+.app[data-reduced-motion=true] .score-transition,.app[data-reduced-motion=true] .dashboard-signals *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.app .matrix-signal .matrix-loader{animation:none!important}}
+
+
+.app .matrix-signal[data-phase=ready]{color:var(--signal-neutral)}
+.app .matrix-signal[data-phase=ready] .matrix-loader{color:var(--signal-neutral)}
+.matrix-signal:not(:disabled){cursor:pointer}
+.matrix-signal:hover:not(:disabled),.matrix-signal:focus-visible{background:color-mix(in srgb,currentColor 8%,transparent)}
+.matrix-signal:focus-visible{outline:2px solid currentColor}
+.matrix-signal[data-active=true] .signal-pip{opacity:1}

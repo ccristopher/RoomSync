@@ -1,0 +1,36 @@
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+.env
+.venv
+.venv_ml
+.venv*
+venv/
+env/
+*.log
+
+# Local scratch, model caches, browser profiles, IDE config, and local agent files
+.tmp/
+.idea/
+.Rhistory
+.agents/
+AGENTS.md
+skills-lock.json
+
+# Generated diagnostic reports, visual captures, and runtime caches
+reports/
+design/instrument-web-prototype/screenshots/
+experimental_cache/
+timelines_auto/
+concert-failure.json
+*.acquisitions/
+acquisition-*.json
+outcome-*.json
+devices.json
+.ruff_cache/

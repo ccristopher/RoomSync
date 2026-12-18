@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roomsync"
+version = "0.1.0"
+description = "Windows RGB lighting synchronization instrument for music playback"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+dependencies = [
+    "bleak>=0.21.1,<4.0",
+    "Pillow>=10.0.0,<14.0",
+    "numpy>=1.24.0,<3.0",
+    "scipy>=1.10.0,<2.0",
+    "librosa>=0.10.0,<2.0",
+    "soundfile>=0.12.0,<1.0",
+    "pywebview>=6.0,<7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.8.0,<1.0",
+]
+ml = [
+    "torch>=2.0.0",
+    "torchaudio>=2.0.0",
+    "beat-this>=1.1.0",
+]
+
+[project.scripts]
+roomsync-desktop = "roomsync.desktop:main"
+roomsync-autopilot = "roomsync.autopilot:main"
+roomsync-maestro = "roomsync.concert_generator.__main__:main"
+roomsync-discover = "roomsync.hardware_discovery:main"
+roomsync-simulator = "roomsync.concert_simulator:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["roomsync*"]
+
+[tool.setuptools.package-data]
+roomsync = ["roomsync.ico", "sample_timelines/*.json", "simulator_web/*.js", "simulator_web/*.html", "simulator_web/*.css"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["roomsync", "tests"]
+extend-exclude = [
+    ".tmp",
+    ".venv",
+    ".venv_ml",
+    "design",
+    "experimental_cache",
+    "reports",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = [
+    "E501",  # Long diagnostic strings, docstrings, and report formatting lines
+    "E701",  # Compact single-line guards in legacy state handlers
+    "E702",  # Compact semicolon statements in legacy modules
+]
+
+[tool.ruff.lint.per-file-ignores]
+"roomsync/__init__.py" = ["F401"]
+"roomsync/autopilot.py" = ["F401"]
+"roomsync/concert_generator/__init__.py" = ["F401"]

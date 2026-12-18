@@ -1,0 +1,147 @@
+/* Instrument marks: no visible keycaps; generous hit areas around fine drawings. */
+.dashboard-signals{--signal-neutral:#667180;--signal-blue:#1673d1;--signal-amber:#a9532f;display:flex;align-items:center;gap:12px;margin-left:auto;padding-left:16px;flex-shrink:0}
+.app[data-theme=dark] .dashboard-signals{--signal-neutral:#a7afbd;--signal-blue:#58a9ff;--signal-amber:#f2a16f}
+.signal-slot{position:relative;display:grid;place-items:center}
+.dashboard-signal{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:transparent;border-radius:50%;color:var(--signal-neutral);flex-shrink:0;outline-offset:2px}
+.dashboard-signal svg{display:block;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.snowflake-signal{transition:color 220ms ease,background 160ms ease}
+.snowflake-signal svg{transform:scale(1);transition:transform 260ms cubic-bezier(.2,.8,.25,1),filter 220ms ease}
+.snowflake-signal:hover,.snowflake-signal:focus-visible{background:color-mix(in srgb,var(--signal-blue) 8%,transparent)}
+.artwork-signal:hover,.artwork-signal:focus-visible{background:color-mix(in srgb,var(--signal-neutral) 8%,transparent)}
+.snowflake-signal:hover svg{transform:scale(1.07)}
+.snowflake-signal:active:not(:disabled){transform:none}
+.snowflake-signal:active svg{transform:scale(.86);transition-duration:70ms}
+.snowflake-signal[aria-pressed=true]{color:var(--signal-blue)}
+.snowflake-signal[aria-pressed=true] svg{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--signal-blue) 45%,transparent))}
+.signal-pip{position:absolute;bottom:1px;width:3px;height:3px;background:currentColor;border-radius:50%;opacity:0;transition:opacity 180ms ease}
+.snowflake-signal[aria-pressed=true] .signal-pip{opacity:1}
+.matrix-signal{--matrix-active:var(--signal-amber);transition:color 220ms ease}
+.matrix-signal[data-active=true]{color:var(--signal-amber)}
+.matrix-loader{display:grid;grid-template-columns:repeat(4,3px);grid-template-rows:repeat(4,3px);gap:3px}
+.matrix-loader i{width:3px;height:3px;border-radius:50%;background:var(--track);opacity:1;transition:opacity 220ms ease,box-shadow 220ms ease}
+.matrix-loader .matrix-gap{visibility:hidden}
+.matrix-signal[data-phase=processing] i:not(.matrix-gap){animation:matrix-color-pulse 1200ms ease-in-out infinite}
+@keyframes matrix-color-pulse{0%,45%,100%{background-color:var(--track)}15%{background-color:var(--matrix-active)}}
+
+/* Overscan keeps the glass filled while its picture compresses and springs back. */
+.atmosphere{cursor:pointer;touch-action:pan-y;user-select:none}
+.atmosphere .atmosphere-screen{inset:-2%;transition:transform 360ms cubic-bezier(.16,1.25,.3,1),filter 240ms ease}
+.atmosphere[data-pressing=true] .atmosphere-screen{transform:scale(.988);filter:brightness(.91);transition:transform 600ms cubic-bezier(.2,.65,.3,1),filter 600ms ease}
+.atmosphere[data-key-pressing=true] .atmosphere-screen{transform:scale(.995);filter:brightness(.95);transition-duration:90ms}
+.atmosphere::after{transition:box-shadow 320ms ease}
+.atmosphere[data-pressing=true]::after{box-shadow:inset 0 3px 9px #08091038,inset 0 0 0 1px #dceaff55;transition-duration:600ms}
+.atmosphere[data-hold-complete=true]::after{animation:atmosphere-confirm 360ms ease-out}
+@keyframes atmosphere-confirm{0%{box-shadow:inset 0 0 0 2px #b8d7ffb3,inset 0 0 10px #9abdf91a}100%{box-shadow:inset 0 2px 5px #08091038,inset 0 0 0 1px #fff4df18}}
+.atmosphere:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.score-transition{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 300ms cubic-bezier(.4,0,.2,1),opacity 300ms ease}
+.score-transition[data-open=true]{grid-template-rows:1fr;opacity:1}
+.score-transition>div{min-height:0;overflow:hidden}
+@media(max-width:560px){.dashboard-signals{gap:2px;padding-left:4px}.transport .track{flex:1;min-width:0}.transport .track h2,.transport .track p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.transport{flex-wrap:nowrap}}
+@media(prefers-reduced-motion:reduce){.dashboard-signals *,.atmosphere .atmosphere-screen,.atmosphere::before,.atmosphere::after,.score-transition{animation:none!important;transition:none!important}.snowflake-signal:hover svg,.snowflake-signal:active svg,.atmosphere[data-pressing=true] .atmosphere-screen,.atmosphere[data-key-pressing=true] .atmosphere-screen{transform:none}.atmosphere::before{display:none}}
+.app[data-reduced-motion=true] .atmosphere::before{display:none}
+.app[data-reduced-motion=true] .snowflake-signal svg,.app[data-reduced-motion=true] .atmosphere[data-pressing=true] .atmosphere-screen,.app[data-reduced-motion=true] .atmosphere[data-key-pressing=true] .atmosphere-screen{transform:none}
+@media(forced-colors:active){.dashboard-signal{color:CanvasText}.snowflake-signal[aria-pressed=true]{color:Highlight}.snowflake-signal[aria-pressed=true] svg{filter:none}.signal-pip{background:Highlight}.matrix-signal[data-active=true]{color:Highlight}.matrix-loader i{box-shadow:none!important}}
+
+.signal-slot[data-visible=false]{visibility:hidden;pointer-events:none}
+.matrix-signal .signal-pip{color:var(--signal-amber)}
+.matrix-signal[data-active=true] .signal-pip{opacity:1}
+.matrix-signal[data-phase=idle] .matrix-loader{color:var(--track)}
+.matrix-signal[data-phase=recording]{color:var(--signal-amber)}
+.matrix-signal[data-phase=recording] .matrix-loader{animation:none}
+.matrix-signal[data-phase=recording] i{animation:none}
+.matrix-signal[data-phase=recording] i[data-orbit=true]{animation:matrix-color-pulse 1200ms ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.matrix-signal .matrix-loader,.matrix-signal i{animation:none!important}}
+
+/* Chill remains mounted through its brief exit, then leaves the accessibility tree. */
+.signal-slot[data-visible]{transition:opacity 180ms ease,visibility 0s}
+.signal-slot[data-visible=true]{opacity:1;visibility:visible}
+.signal-slot[data-visible=false]{opacity:0;visibility:hidden;transition:opacity 180ms ease,visibility 0s 180ms}
+@media(prefers-reduced-motion:reduce){.signal-slot[data-visible]{transition:none;transform:none}}
+
+/* Concert activity: a low-contrast gray scan across stationary dots. */
+.matrix-signal[data-phase=playing],.matrix-signal[data-phase=ready]{--matrix-active:var(--signal-neutral)}
+.matrix-signal[data-phase=playing] i:not(.matrix-gap),.matrix-signal[data-phase=ready] i:not(.matrix-gap){animation:matrix-color-pulse 1200ms ease-in-out infinite}
+
+/* Immediate mechanical travel belongs to the whole glass, not only its picture. */
+.atmosphere{transform-origin:center;transition:transform 300ms cubic-bezier(.16,1.2,.3,1)}
+.atmosphere[data-pressing=true],.atmosphere[data-key-pressing=true]{transform:scale(.994,.978);transition-duration:75ms}
+.atmosphere[data-pressing=true] .atmosphere-screen{transform:scale(.994);filter:brightness(.94);transition:transform 100ms ease-out,filter 100ms ease-out}
+@media(prefers-reduced-motion:reduce){.atmosphere,.atmosphere[data-pressing=true],.atmosphere[data-key-pressing=true]{transform:none;transition:none}}
+.app[data-reduced-motion=true] .atmosphere{transform:none;transition:none}
+
+/* A quiet hint on the glass, with no permanent visible status or backing plate. */
+.atmosphere-help,.atmosphere-error{position:absolute;z-index:1;left:16px;bottom:13px;max-width:calc(100% - 32px);color:#f7f9fdcc;font-size:11px;line-height:1.5;letter-spacing:.15px;text-shadow:0 1px 4px #0009,0 0 1px #0006;pointer-events:none}
+.atmosphere-error{bottom:34px;color:#ffd8bf}
+.atmosphere-hold-progress{position:absolute;z-index:2;bottom:0;left:0;right:0;height:2px;background:#d4e5ff;transform:scaleX(0);transform-origin:left;opacity:0;pointer-events:none}
+.atmosphere[data-pressing=true] .atmosphere-hold-progress{opacity:.85;transform:scaleX(1);transition:opacity 0s linear 180ms,transform 320ms linear 180ms}
+.atmosphere-help{opacity:0;visibility:hidden;transition:opacity 140ms ease,visibility 0s linear 140ms}
+.atmosphere:hover:not([data-pressing=true]) .atmosphere-help{opacity:1;visibility:visible;transition:opacity 200ms ease 500ms,visibility 0s linear 500ms}
+.atmosphere:focus-visible:not([data-pressing=true]) .atmosphere-help{opacity:1;visibility:visible;transition:opacity 160ms ease 120ms,visibility 0s linear 120ms}
+.atmosphere[data-reduced=true],.atmosphere[data-reduced=true] .atmosphere-screen,.atmosphere[data-reduced=true] .atmosphere-help{transition:none!important;transform:none!important}
+.atmosphere[data-reduced=true][data-pressing=true] .atmosphere-hold-progress{transition:opacity 0s linear 180ms}
+@media(forced-colors:active){.atmosphere-help,.atmosphere-error{color:CanvasText;text-shadow:none}.atmosphere-hold-progress{background:Highlight}}
+
+/* Timeline and clock share one row; no empty heading strip. */
+.score.score-refined{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:20px}
+.score.score-refined .score-body{margin-top:0;min-width:0}
+.score-time{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;padding-top:16px}
+.score-time b{font-weight:500}
+@media(max-width:560px){.score.score-refined{column-gap:12px}.score-time{font-size:10px}.score-time .muted{display:block;margin-top:4px}}
+
+.score.score-refined{display:block}
+.track-time{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.track-time + .dashboard-signals{margin-left:0}
+@media(max-width:560px){.track-time{font-size:10px}}
+
+.master-time{display:block;text-align:center;margin-top:18px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Keep the clock attached to the dial rather than separated by auto margins. */
+.master-instrument{width:100%;margin:auto 0;display:flex;flex-direction:column;align-items:center}
+.master-instrument .dial-wrap{margin:0;width:100%}
+.master-instrument .master-time{margin-top:-4px;padding-bottom:8px;line-height:18px;font-size:12px;color:var(--muted)}
+.master-time b{font-weight:500;color:var(--ink)}
+
+
+/* Preserve the dial group's size; align only the clock with the transport row. */
+.performance .master{position:relative}
+.master-instrument{padding-bottom:22px}
+.master-instrument .master-time{position:absolute;bottom:15px;left:0;right:0;height:18px;line-height:18px;margin:0;padding:0}
+
+/* Cover-palette spheres: a small, steady emblem for album-art ambience. */
+.artwork-signal svg circle{stroke:none;transition:fill 300ms ease;filter:drop-shadow(0 1px 1px #00000020)}
+.artwork-signal svg{width:32px;height:32px}
+@media(forced-colors:active){.artwork-signal svg circle{fill:CanvasText!important;stroke:Canvas;stroke-width:1;filter:none}}
+
+.artwork-signal[data-active=true] .signal-pip{opacity:1;color:var(--signal-neutral)}
+.artwork-signal[data-active=true] svg circle{filter:drop-shadow(0 0 2px color-mix(in srgb,currentColor 25%,transparent))}
+
+/* Temporary marks grow leftwards from the persistent matrix. */
+.dashboard-signals{gap:0}
+.chill-signal-slot{order:0}
+.artwork-signal-slot{order:1}
+.dashboard-signals>.signal-slot:not([data-visible]){order:2}
+.dashboard-signals>.signal-slot[data-visible]{width:44px;flex-shrink:0;margin-right:12px;transition:width 260ms cubic-bezier(.22,1,.36,1),margin-right 260ms cubic-bezier(.22,1,.36,1),opacity 180ms ease,visibility 0s}
+.dashboard-signals>.signal-slot[data-visible=false]{width:0;margin-right:0;opacity:0;visibility:hidden;transition:width 260ms cubic-bezier(.22,1,.36,1),margin-right 260ms cubic-bezier(.22,1,.36,1),opacity 150ms ease,visibility 0s 260ms}
+.dashboard-signals>.signal-slot[data-visible]>.dashboard-signal{min-width:44px}
+@media(max-width:560px){.dashboard-signals{gap:0}.dashboard-signals>.signal-slot[data-visible=true]{margin-right:2px}}
+@media(prefers-reduced-motion:reduce){.dashboard-signals>.signal-slot[data-visible]{transition:none}}
+
+/* Chill's own presence fades in place; only the adjacent artwork slot moves it. */
+.dashboard-signals>.chill-signal-slot[data-visible]{transition:opacity 180ms ease,visibility 0s}
+.dashboard-signals>.chill-signal-slot[data-visible=false]{transition:opacity 180ms ease,visibility 0s 180ms}
+@media(prefers-reduced-motion:reduce){.dashboard-signals>.chill-signal-slot[data-visible]{transition:none}}
+
+/* Keep artwork's drawing at its final position while its slot repacks Chill. */
+.artwork-signal-slot{justify-items:end}
+.artwork-signal-slot>.artwork-signal{justify-self:end}
+
+.dashboard-signals>.artwork-signal-slot[data-visible]{height:44px;margin-right:0;width:56px}
+.dashboard-signals>.artwork-signal-slot[data-visible=false]{width:0}
+.artwork-signal-slot>.artwork-signal{position:absolute;right:12px;top:0}
+@media(max-width:560px){.dashboard-signals>.artwork-signal-slot[data-visible=true]{width:46px;margin-right:0}.artwork-signal-slot>.artwork-signal{right:2px}}
+
+/* Anchor Chill independently of its own slot width, including during fade-out. */
+.dashboard-signals>.chill-signal-slot[data-visible]{height:44px;width:56px;margin-right:0}
+.dashboard-signals>.chill-signal-slot[data-visible=false]{width:0}
+.chill-signal-slot>.snowflake-signal{position:absolute;right:12px;top:0}
+@media(max-width:560px){.dashboard-signals>.chill-signal-slot[data-visible=true]{width:46px;margin-right:0}.chill-signal-slot>.snowflake-signal{right:2px}}

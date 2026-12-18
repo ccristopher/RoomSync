@@ -1,0 +1,5 @@
+graft design/instrument-web-prototype/dist
+include features/beabadoobee_Estranged.json
+include features_rich/beabadoobee_Estranged.json
+include features_rhythm/beabadoobee_Estranged.json
+include timelines/beabadoobee_Estranged.json

@@ -1,0 +1,129 @@
+# Development Guide
+
+## Environments
+
+### Core Python Environment (Required)
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -c constraints.txt
+```
+
+### Frontend Environment (UI Development)
+
+```powershell
+cd design/instrument-web-prototype
+pnpm install --frozen-lockfile
+```
+
+### Optional ML Environment (Neural Beat Tracking)
+
+Only needed if you are working on live automatic generation with `Beat This!`:
+
+```powershell
+py -m venv .venv_ml
+.\.venv_ml\Scripts\python.exe -m pip install -r requirements-ml.txt
+```
+
+## Common Developer Commands
+
+### Run the Desktop App (Hardware-Free)
+
+```powershell
+.\.venv\Scripts\python.exe -m roomsync.desktop --dry-run
+```
+
+Launch with the live-mirrored 3D Bedroom Simulator:
+
+```powershell
+.\.venv\Scripts\python.exe -m roomsync.desktop --dry-run --simulator
+```
+
+Windows shortcut helpers are also provided at the repository root:
+
+- `RoomSync.cmd` / `RoomSync.vbs` — launches `roomsync.desktop` using `.venv`.
+- `RoomSync-Preview.cmd` — launches in `--dry-run` mode with an isolated preview preferences file (pass `--live-strip` for mixed preview with a physical strip).
+
+### Run Headless Autopilot
+
+```powershell
+.\.venv\Scripts\python.exe -m roomsync.autopilot --dry-run --state-api-port 8765
+```
+
+### Run Maestro CLI on Sample Song Features
+
+```powershell
+.\.venv\Scripts\python.exe -m roomsync.concert_generator `
+  --features features/beabadoobee_Estranged.json `
+  --rich features_rich/beabadoobee_Estranged.json `
+  --rhythm features_rhythm/beabadoobee_Estranged.json `
+  --density concert
+```
+
+### Run the 3D Bedroom Simulator Standalone
+
+```powershell
+.\.venv\Scripts\python.exe -m roomsync.concert_simulator --mode solo --port 8766
+```
+
+### Scan and Save Local Lighting Hardware
+
+```powershell
+.\.venv\Scripts\python.exe -m roomsync.hardware_discovery --lan --timeout 5 --save
+```
+
+`--save` writes discovered addresses to `~/.roomsync/devices.json` so all fixtures appear immediately on startup without committing hardware addresses to Git. Use `--json` for machine-readable output.
+
+### Frontend Live Development Server
+
+Start the Vite dev server (proxies `/api/v1/*` to `http://127.0.0.1:8765` when Autopilot is running, or visit `/?demo` offline):
+
+```powershell
+cd design/instrument-web-prototype
+pnpm run dev
+```
+
+Rebuild the production bundle consumed by `roomsync.desktop`:
+
+```powershell
+cd design/instrument-web-prototype
+pnpm run build
+```
+
+## Running the Test Suite
+
+```powershell
+# Python syntax check and full hardware-free unit test suite
+.\.venv\Scripts\python.exe -m compileall -q roomsync tests
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"
+
+# Run a single test module
+.\.venv\Scripts\python.exe -m unittest tests.test_concert_generator
+
+# Simulator frontend JS syntax check
+node --check roomsync/simulator_web/app.js
+
+# React / TypeScript strict type-check and unit tests
+cd design/instrument-web-prototype
+pnpm exec tsc --noEmit --noUnusedLocals --noUnusedParameters
+pnpm test
+pnpm run build
+```
+
+## Linting
+
+`pyproject.toml` configures Ruff for `roomsync/` and `tests/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check roomsync tests
+```
+
+## Environment Variables
+
+| Variable | Purpose |
+|---|---|
+| `ROOMSYNC_H6076_ADDRESS` | Explicit BLE MAC address for the Govee H6076 Floor Lamp |
+| `ROOMSYNC_H617A_ADDRESS` | Explicit BLE MAC address for the Govee H617A LED Strip |
+| `ROOMSYNC_ZENGGE_ADDRESS` | Explicit BLE MAC address for the ZENGGE Sunset Projector |
+| `ROOMSYNC_H6076_IP` | Explicit LAN IP address for Govee H6076 UDP control |
+| `CIDER_API_TOKEN` | Bearer token for Cider playback API (`/api/v2/playback`) |

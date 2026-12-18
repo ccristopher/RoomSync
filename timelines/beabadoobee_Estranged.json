@@ -1,0 +1,1088 @@
+{
+  "version": "1.0",
+  "title": "Estranged",
+  "artist": "beabadoobee",
+  "duration_s": 178.282,
+  "metadata": {
+    "track_id": "",
+    "cider_identifier": "beabadoobee - Estranged [Pylon]",
+    "album": "Pylon",
+    "bpm": null,
+    "key": null,
+    "palette": "concert_standard",
+    "authored_via": "RoomSync Milestone 11 ShowBuilder"
+  },
+  "sections": [
+    {
+      "name": "1. Intro / Atmospheric Opening",
+      "start_s": 0.0,
+      "end_s": 6.763,
+      "description": "Opening room atmosphere",
+      "palette_name": "Atmospheric Opening"
+    },
+    {
+      "name": "2. Section",
+      "start_s": 6.763,
+      "end_s": 20.555,
+      "description": "Musical section at 6.8s",
+      "palette_name": "Twilight Copper"
+    },
+    {
+      "name": "3. Section",
+      "start_s": 20.555,
+      "end_s": 38.255,
+      "description": "Musical section at 20.6s",
+      "palette_name": "Twilight Copper"
+    },
+    {
+      "name": "4. The Drop / Chorus",
+      "start_s": 38.255,
+      "end_s": 52.118,
+      "description": "Peak energy drop impact with contrasting fixtures",
+      "palette_name": "Neon Impact"
+    },
+    {
+      "name": "5. Section",
+      "start_s": 52.118,
+      "end_s": 63.006,
+      "description": "Musical section at 52.1s",
+      "palette_name": "Twilight Copper"
+    },
+    {
+      "name": "6. Breakdown / Cooldown",
+      "start_s": 63.006,
+      "end_s": 69.651,
+      "description": "Restful cooldown and mood transition",
+      "palette_name": "Oceanic Twilight"
+    },
+    {
+      "name": "7. Section",
+      "start_s": 69.651,
+      "end_s": 87.024,
+      "description": "Musical section at 69.7s",
+      "palette_name": "Twilight Copper"
+    },
+    {
+      "name": "8. The Drop / Chorus",
+      "start_s": 87.024,
+      "end_s": 101.256,
+      "description": "Peak energy drop impact with contrasting fixtures",
+      "palette_name": "Neon Impact"
+    },
+    {
+      "name": "9. Section",
+      "start_s": 101.256,
+      "end_s": 113.374,
+      "description": "Musical section at 101.3s",
+      "palette_name": "Twilight Copper"
+    },
+    {
+      "name": "10. Section",
+      "start_s": 113.374,
+      "end_s": 132.454,
+      "description": "Musical section at 113.4s",
+      "palette_name": "Twilight Copper"
+    },
+    {
+      "name": "11. The Drop / Chorus",
+      "start_s": 132.454,
+      "end_s": 132.464,
+      "description": "Peak energy drop impact with contrasting fixtures",
+      "palette_name": "Neon Impact"
+    },
+    {
+      "name": "12. Breakdown / Cooldown",
+      "start_s": 132.464,
+      "end_s": 152.615,
+      "description": "Restful cooldown and mood transition",
+      "palette_name": "Oceanic Twilight"
+    },
+    {
+      "name": "13. The Drop / Chorus",
+      "start_s": 152.615,
+      "end_s": 164.188,
+      "description": "Peak energy drop impact with contrasting fixtures",
+      "palette_name": "Neon Impact"
+    },
+    {
+      "name": "14. Section",
+      "start_s": 164.188,
+      "end_s": 176.551,
+      "description": "Musical section at 164.2s",
+      "palette_name": "Twilight Copper"
+    },
+    {
+      "name": "15. Breakdown / Cooldown",
+      "start_s": 176.551,
+      "end_s": 178.282,
+      "description": "Restful cooldown and mood transition",
+      "palette_name": "Oceanic Twilight"
+    }
+  ],
+  "cues": [
+    {
+      "time_s": 0.0,
+      "label": "Atmospheric Opening Wash",
+      "section": "1. Intro / Atmospheric Opening",
+      "transition_s": 2.5,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            15,
+            25,
+            75
+          ],
+          "brightness": 35
+        },
+        "h617a": {
+          "color": [
+            0,
+            35,
+            45
+          ],
+          "brightness": 25
+        },
+        "zengge": {
+          "color": [
+            130,
+            50,
+            10
+          ],
+          "brightness": 40
+        }
+      }
+    },
+    {
+      "time_s": 6.763,
+      "label": "Section Start - Atmosphere Shift",
+      "section": "2. Section",
+      "transition_s": 2.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            60,
+            15,
+            90
+          ],
+          "brightness": 45
+        },
+        "h617a": {
+          "color": [
+            0,
+            130,
+            160
+          ],
+          "brightness": 35
+        },
+        "zengge": {
+          "color": [
+            160,
+            70,
+            15
+          ],
+          "brightness": 45
+        }
+      }
+    },
+    {
+      "time_s": 20.555,
+      "label": "Section Start - Atmosphere Shift",
+      "section": "3. Section",
+      "transition_s": 2.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            60,
+            15,
+            90
+          ],
+          "brightness": 45
+        },
+        "h617a": {
+          "color": [
+            0,
+            130,
+            160
+          ],
+          "brightness": 35
+        },
+        "zengge": {
+          "color": [
+            160,
+            70,
+            15
+          ],
+          "brightness": 45
+        }
+      }
+    },
+    {
+      "time_s": 34.73,
+      "label": "Tension Buildup - Energy Rise",
+      "section": "3. Section",
+      "transition_s": 1.41,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            160,
+            20,
+            90
+          ],
+          "brightness": 75
+        },
+        "h617a": {
+          "color": [
+            200,
+            40,
+            40
+          ],
+          "brightness": 75
+        },
+        "zengge": {
+          "color": [
+            220,
+            40,
+            10
+          ],
+          "brightness": 70
+        }
+      }
+    },
+    {
+      "time_s": 37.255,
+      "label": "Pre-Drop Tension Hold / Dip",
+      "section": "3. Section",
+      "transition_s": 0.8,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            10,
+            10,
+            40
+          ],
+          "brightness": 20
+        },
+        "h617a": {
+          "color": [
+            5,
+            5,
+            20
+          ],
+          "brightness": 15
+        },
+        "zengge": {
+          "color": [
+            40,
+            5,
+            5
+          ],
+          "brightness": 20
+        }
+      }
+    },
+    {
+      "time_s": 38.255,
+      "label": "THE DROP: The Drop / Chorus - Instant Impact",
+      "section": "4. The Drop / Chorus",
+      "transition_s": 0.0,
+      "easing": "instant",
+      "devices": {
+        "h6076": {
+          "color": [
+            0,
+            230,
+            255
+          ],
+          "brightness": 100
+        },
+        "h617a": {
+          "color": [
+            235,
+            245,
+            255
+          ],
+          "brightness": 100
+        },
+        "zengge": {
+          "color": [
+            255,
+            10,
+            130
+          ],
+          "brightness": 95
+        }
+      }
+    },
+    {
+      "time_s": 41.555,
+      "label": "Musical Accent - High-Contrast Accent Hit",
+      "section": "4. The Drop / Chorus",
+      "transition_s": 0.0,
+      "easing": "instant",
+      "devices": {
+        "h6076": {
+          "color": [
+            255,
+            255,
+            255
+          ],
+          "brightness": 100
+        },
+        "h617a": {
+          "color": [
+            255,
+            175,
+            0
+          ],
+          "brightness": 100
+        },
+        "zengge": {
+          "color": [
+            255,
+            20,
+            160
+          ],
+          "brightness": 100
+        }
+      },
+      "cue_type": "accent",
+      "accent_config": {
+        "hold_s": 0.15,
+        "decay_s": 0.2,
+        "decay_easing": "smoothstep",
+        "accent_hz": 8.0,
+        "mode": "contrast"
+      }
+    },
+    {
+      "time_s": 48.608,
+      "label": "Musical Accent - High-Contrast Accent Hit",
+      "section": "4. The Drop / Chorus",
+      "transition_s": 0.0,
+      "easing": "instant",
+      "devices": {
+        "h6076": {
+          "color": [
+            255,
+            255,
+            255
+          ],
+          "brightness": 100
+        },
+        "h617a": {
+          "color": [
+            255,
+            175,
+            0
+          ],
+          "brightness": 100
+        },
+        "zengge": {
+          "color": [
+            255,
+            20,
+            160
+          ],
+          "brightness": 100
+        }
+      },
+      "cue_type": "accent",
+      "accent_config": {
+        "hold_s": 0.15,
+        "decay_s": 0.2,
+        "decay_easing": "smoothstep",
+        "accent_hz": 8.0,
+        "mode": "contrast"
+      }
+    },
+    {
+      "time_s": 52.118,
+      "label": "Section Start - Atmosphere Shift",
+      "section": "5. Section",
+      "transition_s": 2.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            60,
+            15,
+            90
+          ],
+          "brightness": 45
+        },
+        "h617a": {
+          "color": [
+            0,
+            130,
+            160
+          ],
+          "brightness": 35
+        },
+        "zengge": {
+          "color": [
+            160,
+            70,
+            15
+          ],
+          "brightness": 45
+        }
+      }
+    },
+    {
+      "time_s": 63.006,
+      "label": "Breakdown / Calmer - Restful Cooldown",
+      "section": "6. Breakdown / Cooldown",
+      "transition_s": 3.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            15,
+            85,
+            95
+          ],
+          "brightness": 35
+        },
+        "h617a": {
+          "color": [
+            110,
+            50,
+            10
+          ],
+          "brightness": 25
+        },
+        "zengge": {
+          "color": [
+            70,
+            35,
+            80
+          ],
+          "brightness": 35
+        }
+      }
+    },
+    {
+      "time_s": 69.651,
+      "label": "Section Start - Atmosphere Shift",
+      "section": "7. Section",
+      "transition_s": 2.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            60,
+            15,
+            90
+          ],
+          "brightness": 45
+        },
+        "h617a": {
+          "color": [
+            0,
+            130,
+            160
+          ],
+          "brightness": 35
+        },
+        "zengge": {
+          "color": [
+            160,
+            70,
+            15
+          ],
+          "brightness": 45
+        }
+      }
+    },
+    {
+      "time_s": 83.858,
+      "label": "Tension Buildup - Energy Rise",
+      "section": "7. Section",
+      "transition_s": 1.266,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            160,
+            20,
+            90
+          ],
+          "brightness": 75
+        },
+        "h617a": {
+          "color": [
+            200,
+            40,
+            40
+          ],
+          "brightness": 75
+        },
+        "zengge": {
+          "color": [
+            220,
+            40,
+            10
+          ],
+          "brightness": 70
+        }
+      }
+    },
+    {
+      "time_s": 86.024,
+      "label": "Pre-Drop Tension Hold / Dip",
+      "section": "7. Section",
+      "transition_s": 0.8,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            10,
+            10,
+            40
+          ],
+          "brightness": 20
+        },
+        "h617a": {
+          "color": [
+            5,
+            5,
+            20
+          ],
+          "brightness": 15
+        },
+        "zengge": {
+          "color": [
+            40,
+            5,
+            5
+          ],
+          "brightness": 20
+        }
+      }
+    },
+    {
+      "time_s": 87.024,
+      "label": "THE DROP: The Drop / Chorus - Instant Impact",
+      "section": "8. The Drop / Chorus",
+      "transition_s": 0.0,
+      "easing": "instant",
+      "devices": {
+        "h6076": {
+          "color": [
+            0,
+            230,
+            255
+          ],
+          "brightness": 100
+        },
+        "h617a": {
+          "color": [
+            235,
+            245,
+            255
+          ],
+          "brightness": 100
+        },
+        "zengge": {
+          "color": [
+            255,
+            10,
+            130
+          ],
+          "brightness": 95
+        }
+      }
+    },
+    {
+      "time_s": 90.644,
+      "label": "Musical Accent - High-Contrast Accent Hit",
+      "section": "8. The Drop / Chorus",
+      "transition_s": 0.0,
+      "easing": "instant",
+      "devices": {
+        "h6076": {
+          "color": [
+            255,
+            255,
+            255
+          ],
+          "brightness": 100
+        },
+        "h617a": {
+          "color": [
+            255,
+            175,
+            0
+          ],
+          "brightness": 100
+        },
+        "zengge": {
+          "color": [
+            255,
+            20,
+            160
+          ],
+          "brightness": 100
+        }
+      },
+      "cue_type": "accent",
+      "accent_config": {
+        "hold_s": 0.15,
+        "decay_s": 0.2,
+        "decay_easing": "smoothstep",
+        "accent_hz": 8.0,
+        "mode": "contrast"
+      }
+    },
+    {
+      "time_s": 97.748,
+      "label": "Musical Accent - High-Contrast Accent Hit",
+      "section": "8. The Drop / Chorus",
+      "transition_s": 0.0,
+      "easing": "instant",
+      "devices": {
+        "h6076": {
+          "color": [
+            255,
+            255,
+            255
+          ],
+          "brightness": 100
+        },
+        "h617a": {
+          "color": [
+            255,
+            175,
+            0
+          ],
+          "brightness": 100
+        },
+        "zengge": {
+          "color": [
+            255,
+            20,
+            160
+          ],
+          "brightness": 100
+        }
+      },
+      "cue_type": "accent",
+      "accent_config": {
+        "hold_s": 0.15,
+        "decay_s": 0.2,
+        "decay_easing": "smoothstep",
+        "accent_hz": 8.0,
+        "mode": "contrast"
+      }
+    },
+    {
+      "time_s": 101.256,
+      "label": "Section Start - Atmosphere Shift",
+      "section": "9. Section",
+      "transition_s": 2.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            60,
+            15,
+            90
+          ],
+          "brightness": 45
+        },
+        "h617a": {
+          "color": [
+            0,
+            130,
+            160
+          ],
+          "brightness": 35
+        },
+        "zengge": {
+          "color": [
+            160,
+            70,
+            15
+          ],
+          "brightness": 45
+        }
+      }
+    },
+    {
+      "time_s": 113.374,
+      "label": "Section Start - Atmosphere Shift",
+      "section": "10. Section",
+      "transition_s": 2.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            60,
+            15,
+            90
+          ],
+          "brightness": 45
+        },
+        "h617a": {
+          "color": [
+            0,
+            130,
+            160
+          ],
+          "brightness": 35
+        },
+        "zengge": {
+          "color": [
+            160,
+            70,
+            15
+          ],
+          "brightness": 45
+        }
+      }
+    },
+    {
+      "time_s": 124.135,
+      "label": "Tension Buildup - Energy Rise",
+      "section": "10. Section",
+      "transition_s": 2.5,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            160,
+            20,
+            90
+          ],
+          "brightness": 75
+        },
+        "h617a": {
+          "color": [
+            200,
+            40,
+            40
+          ],
+          "brightness": 75
+        },
+        "zengge": {
+          "color": [
+            220,
+            40,
+            10
+          ],
+          "brightness": 70
+        }
+      }
+    },
+    {
+      "time_s": 131.454,
+      "label": "Pre-Drop Tension Hold / Dip",
+      "section": "10. Section",
+      "transition_s": 0.8,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            10,
+            10,
+            40
+          ],
+          "brightness": 20
+        },
+        "h617a": {
+          "color": [
+            5,
+            5,
+            20
+          ],
+          "brightness": 15
+        },
+        "zengge": {
+          "color": [
+            40,
+            5,
+            5
+          ],
+          "brightness": 20
+        }
+      }
+    },
+    {
+      "time_s": 132.454,
+      "label": "THE DROP: The Drop / Chorus - Instant Impact",
+      "section": "11. The Drop / Chorus",
+      "transition_s": 0.0,
+      "easing": "instant",
+      "devices": {
+        "h6076": {
+          "color": [
+            0,
+            230,
+            255
+          ],
+          "brightness": 100
+        },
+        "h617a": {
+          "color": [
+            235,
+            245,
+            255
+          ],
+          "brightness": 100
+        },
+        "zengge": {
+          "color": [
+            255,
+            10,
+            130
+          ],
+          "brightness": 95
+        }
+      }
+    },
+    {
+      "time_s": 132.464,
+      "label": "Breakdown / Calmer - Restful Cooldown",
+      "section": "12. Breakdown / Cooldown",
+      "transition_s": 3.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            15,
+            85,
+            95
+          ],
+          "brightness": 35
+        },
+        "h617a": {
+          "color": [
+            110,
+            50,
+            10
+          ],
+          "brightness": 25
+        },
+        "zengge": {
+          "color": [
+            70,
+            35,
+            80
+          ],
+          "brightness": 35
+        }
+      }
+    },
+    {
+      "time_s": 150.297,
+      "label": "Tension Buildup - Energy Rise",
+      "section": "12. Breakdown / Cooldown",
+      "transition_s": 0.927,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            160,
+            20,
+            90
+          ],
+          "brightness": 75
+        },
+        "h617a": {
+          "color": [
+            200,
+            40,
+            40
+          ],
+          "brightness": 75
+        },
+        "zengge": {
+          "color": [
+            220,
+            40,
+            10
+          ],
+          "brightness": 70
+        }
+      }
+    },
+    {
+      "time_s": 152.615,
+      "label": "THE DROP: The Drop / Chorus - Instant Impact",
+      "section": "13. The Drop / Chorus",
+      "transition_s": 0.0,
+      "easing": "instant",
+      "devices": {
+        "h6076": {
+          "color": [
+            0,
+            230,
+            255
+          ],
+          "brightness": 100
+        },
+        "h617a": {
+          "color": [
+            235,
+            245,
+            255
+          ],
+          "brightness": 100
+        },
+        "zengge": {
+          "color": [
+            255,
+            10,
+            130
+          ],
+          "brightness": 95
+        }
+      }
+    },
+    {
+      "time_s": 155.115,
+      "label": "Drop Swell & Color Contrast",
+      "section": "13. The Drop / Chorus",
+      "transition_s": 1.5,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            10,
+            60,
+            255
+          ],
+          "brightness": 90
+        },
+        "h617a": {
+          "color": [
+            255,
+            180,
+            20
+          ],
+          "brightness": 90
+        },
+        "zengge": {
+          "color": [
+            180,
+            10,
+            200
+          ],
+          "brightness": 90
+        }
+      }
+    },
+    {
+      "time_s": 157.419,
+      "label": "Musical Accent - High-Contrast Accent Hit",
+      "section": "13. The Drop / Chorus",
+      "transition_s": 0.0,
+      "easing": "instant",
+      "devices": {
+        "h6076": {
+          "color": [
+            255,
+            255,
+            255
+          ],
+          "brightness": 100
+        },
+        "h617a": {
+          "color": [
+            255,
+            175,
+            0
+          ],
+          "brightness": 100
+        },
+        "zengge": {
+          "color": [
+            255,
+            20,
+            160
+          ],
+          "brightness": 100
+        }
+      },
+      "cue_type": "accent",
+      "accent_config": {
+        "hold_s": 0.15,
+        "decay_s": 0.2,
+        "decay_easing": "smoothstep",
+        "accent_hz": 8.0,
+        "mode": "contrast"
+      }
+    },
+    {
+      "time_s": 164.188,
+      "label": "Section Start - Atmosphere Shift",
+      "section": "14. Section",
+      "transition_s": 2.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            60,
+            15,
+            90
+          ],
+          "brightness": 45
+        },
+        "h617a": {
+          "color": [
+            0,
+            130,
+            160
+          ],
+          "brightness": 35
+        },
+        "zengge": {
+          "color": [
+            160,
+            70,
+            15
+          ],
+          "brightness": 45
+        }
+      }
+    },
+    {
+      "time_s": 176.551,
+      "label": "Breakdown / Calmer - Restful Cooldown",
+      "section": "15. Breakdown / Cooldown",
+      "transition_s": 3.0,
+      "easing": "smoothstep",
+      "devices": {
+        "h6076": {
+          "color": [
+            15,
+            85,
+            95
+          ],
+          "brightness": 35
+        },
+        "h617a": {
+          "color": [
+            110,
+            50,
+            10
+          ],
+          "brightness": 25
+        },
+        "zengge": {
+          "color": [
+            70,
+            35,
+            80
+          ],
+          "brightness": 35
+        }
+      }
+    }
+  ]
+}

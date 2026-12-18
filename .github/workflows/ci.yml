@@ -1,0 +1,226 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "rc/**"
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+            constraints.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt -c constraints.txt
+
+      - name: Lint Python
+        run: python -m ruff check roomsync tests setup.py
+
+      - name: Compile Python modules
+        run: python -m compileall -q roomsync tests
+
+      - name: Run hardware-free Python test suite
+        run: python -m unittest discover -s tests -p "test_*.py"
+
+  frontend:
+    name: Frontend (React + TypeScript)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: design/instrument-web-prototype
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: design/instrument-web-prototype/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check TypeScript
+        run: pnpm exec tsc --noEmit --noUnusedLocals --noUnusedParameters
+
+      - name: Run frontend unit tests
+        run: pnpm test
+
+      - name: Build production bundle
+        run: pnpm run build
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build wheel
+        working-directory: .
+        run: python -m pip wheel . --no-deps -w dist
+
+      - name: Verify wheel includes runtime assets
+        working-directory: .
+        shell: python
+        run: |
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          with ZipFile(next(Path("dist").glob("*.whl"))) as wheel:
+              files = set(wheel.namelist())
+          required = {
+              "roomsync/roomsync.ico",
+              "roomsync/simulator_web/index.html",
+              "roomsync/simulator_web/renderer.js",
+              "roomsync/sample_timelines/concert_prototype.json",
+              "roomsync/bundled/dist/index.html",
+              "roomsync/bundled/features/beabadoobee_Estranged.json",
+          }
+          if required - files:
+              raise SystemExit(f"Missing wheel assets: {required - files}")
+          if not any(f.startswith("roomsync/bundled/dist/assets/") and f.endswith(".js") for f in files):
+              raise SystemExit("Missing desktop JavaScript")
+
+  hygiene:
+    name: Repository Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify repository hygiene, privacy, links, and invariants
+        shell: python
+        run: |
+          import ast
+          import pathlib
+          import re
+          import subprocess
+          import sys
+          import tomllib
+
+          files = [
+              f.decode("utf-8")
+              for f in subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
+              if f
+          ]
+          forbidden_prefixes = (
+              "reports/",
+              ".tmp/",
+              ".idea/",
+              ".agents/",
+              "design/instrument-web-prototype/screenshots/",
+          )
+          forbidden_exact = {"AGENTS.md", "skills-lock.json"}
+          forbidden = [
+              f for f in files
+              if f in forbidden_exact or f.startswith(forbidden_prefixes) or f.endswith(".Rhistory")
+          ]
+          if forbidden:
+              print("Forbidden tracked artifacts:", forbidden[:20], file=sys.stderr)
+              sys.exit(1)
+
+          # Verify pyproject.toml parses cleanly and all console scripts resolve
+          pyproject = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          for name, target in pyproject.get("project", {}).get("scripts", {}).items():
+              mod_path = target.split(":", 1)[0].replace(".", "/")
+              if not (pathlib.Path(mod_path + ".py").is_file() or pathlib.Path(mod_path, "__init__.py").is_file()):
+                  print(f"Broken console script target in pyproject.toml: {name} = {target}", file=sys.stderr)
+                  sys.exit(1)
+
+          user_path_re = re.compile(
+              rb'C:[\\/]+Users[\\/]+(?!private[\\/])[^\\/\s"\'\x00]+|/Users/[^/\s"\'\x00]+',
+              re.I,
+          )
+          mac_re = re.compile(r'\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b')
+          allowed_macs = {"AA:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"}
+          private_ip_re = re.compile(r'\b(?:192\.168|10\.\d+|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d+\.\d+\b')
+
+          path_leaks = []
+          addr_leaks = []
+          for path in files:
+              if path == ".github/workflows/ci.yml":
+                  continue
+              try:
+                  raw = open(path, "rb").read()
+              except OSError:
+                  continue
+              if user_path_re.search(raw):
+                  path_leaks.append(path)
+              if path.startswith("roomsync/") and path.endswith(".py"):
+                  txt = raw.decode("utf-8", errors="ignore")
+                  for m in mac_re.finditer(txt):
+                      addr = m.group(0).upper()
+                      if addr not in allowed_macs and not addr.startswith(("00:00:00:", "02:00:00:")):
+                          addr_leaks.append(f"{path}:{addr}")
+                  for m in private_ip_re.finditer(txt):
+                      addr_leaks.append(f"{path}:{m.group(0)}")
+          if path_leaks:
+              print("Local user-home paths found in tracked files:", path_leaks, file=sys.stderr)
+              sys.exit(1)
+          if addr_leaks:
+              print("Hardcoded non-placeholder hardware addresses/IPs found:", addr_leaks, file=sys.stderr)
+              sys.exit(1)
+
+          # Verify roomsync/show_model.py stays free of hardware/runtime imports
+          show_model_tree = ast.parse(pathlib.Path("roomsync/show_model.py").read_text(encoding="utf-8"))
+          forbidden_show_imports = {"bleak", "autopilot", "govee_ble", "h6076_ble", "zengge_ble", "govee_lan"}
+          for node in ast.walk(show_model_tree):
+              mods = []
+              if isinstance(node, ast.Import):
+                  mods = [a.name for a in node.names]
+              elif isinstance(node, ast.ImportFrom) and node.module:
+                  mods = [node.module]
+              for mod in mods:
+                  if any(bad in mod.split(".") for bad in forbidden_show_imports):
+                      print(f"Forbidden hardware/runtime import in show_model.py: {mod}", file=sys.stderr)
+                      sys.exit(1)
+
+          # Verify internal relative markdown links resolve
+          link_re = re.compile(r'\[[^\]]*\]\(([^)]+)\)')
+          broken_links = []
+          for path in files:
+              if not path.endswith(".md"):
+                  continue
+              p = pathlib.Path(path)
+              txt = p.read_text(encoding="utf-8", errors="ignore")
+              for m in link_re.finditer(txt):
+                  target = m.group(1).strip()
+                  if target.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  target_path = target.split("#")[0]
+                  if target_path and not (p.parent / target_path).resolve().exists():
+                      broken_links.append(f"{path} -> {target}")
+          if broken_links:
+              print("Broken internal markdown links:", broken_links, file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Hygiene OK across {len(files)} tracked files.")
