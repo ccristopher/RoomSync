@@ -385,6 +385,22 @@ class TestChoreographyPlayerEffectExecution(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.controller.disconnect_all()
 
+    async def test_strip_only_concert_survives_missing_lamp_sweep(self):
+        strip = UnifiedLightingController([self.lights[1]])
+        timeline = ChoreographyTimeline(title="Strip only", cues=[
+            ChoreographyCue(time_s=0, devices={"h617a": DeviceLightingTarget((10, 20, 30), 50)}),
+            ChoreographyCue(time_s=1, cue_type="sweep", effect_config=EffectConfig(
+                type="sweep", duration=1.0, target_devices=["h6076"])),
+            ChoreographyCue(time_s=2.5, devices={"h617a": DeviceLightingTarget((90, 80, 70), 50)}),
+        ])
+        player = ChoreographyPlayer(timeline=timeline, controller=strip, clock=SimulatedClock())
+        await player.step(0.0)
+        await player.step(1.25)
+        self.assertTrue(player.telemetry.is_effect_active)
+        await player.step(2.1)
+        await player.step(2.5)
+        self.assertEqual(player._current_colors["h617a"], (90, 80, 70))
+
     async def test_player_effect_start_and_completion(self):
         tl = ChoreographyTimeline(
             title="Bloom Execution Test",

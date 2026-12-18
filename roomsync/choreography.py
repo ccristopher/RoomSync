@@ -1439,6 +1439,10 @@ class ChoreographyPlayer:
                     if self._execution_time() is None:
                         return
                     result = await self.controller.set_device_color_mask(dev, *col, mask)
+                    if result is None:
+                        # Optional fixture absent. Keep this dispatch retryable.
+                        succeeded = False
+                        break
                     succeeded &= result.success
                     if result.success and mask == (STRIP_MASK if dev=='h617a' else 0x007F):
                         self._current_colors[dev] = col
