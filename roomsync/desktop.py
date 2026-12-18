@@ -305,6 +305,8 @@ class DesktopSupervisor:
         self.preferences_file = Path(preferences_file) if preferences_file is not None else None
         if provisional_cache_dir is not None:
             self.provisional_cache_dir = Path(provisional_cache_dir)
+        elif BUNDLED.is_dir():
+            self.provisional_cache_dir = APP_HOME / 'approximate-v1'
         else:
             local_cache = ROOT / 'experimental_cache' / 'approximate-v1'
             main_root = _resolve_main_repo_root(ROOT) if not local_cache.is_dir() else None

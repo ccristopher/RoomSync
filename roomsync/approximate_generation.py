@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 import hashlib
+from importlib.util import find_spec
 import json
 import logging
 import os
@@ -19,8 +20,10 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
+INSTALLED = (Path(__file__).resolve().parent / 'bundled').is_dir()
+CHECKPOINT = Path('.cache/torch/hub/checkpoints/beat_this-final0.ckpt')
 logger = logging.getLogger(__name__)
-CACHE = ROOT / 'experimental_cache' / 'approximate-v1'
+CACHE = (Path.home() / '.roomsync' if INSTALLED else ROOT / 'experimental_cache') / 'approximate-v1'
 SCHEMA = 'roomsync-approximate-show-v1'
 SIMULATOR_PAIR_SCHEMA = 'roomsync-simulator-pair-v1'
 ENGINE = 'milestone17-production-v5-preserve-drama'
@@ -84,9 +87,9 @@ def analyze_provisional(samples, identity, provenance, *, rhythm_analyzer=None, 
         if profile.is_complete:
             raise RuntimeError('provisional_profile_must_remain_incomplete')
     if rhythm_analyzer is None:
-        checkpoint = Path.home()/'.cache/torch/hub/checkpoints/beat_this-final0.ckpt'
+        checkpoint = Path.home() / CHECKPOINT
         if not checkpoint.is_file():
-            raise RuntimeError('existing_beat_this_checkpoint_required_no_download')
+            raise RuntimeError('existing_beat_this_checkpoint_required_no_download: run RoomSync Beat This! setup')
         rhythm = analyze_waveform_in_memory(signal, 48000, artist=identity['artist'],
             title=identity['title'], album=identity['album'], duration_s=duration,
             checkpoint_path=str(checkpoint), device='cpu')
@@ -334,6 +337,8 @@ def analysis_header(identity, provenance, frames, artwork_snapshot=None, dynamic
 
 
 def _resolve_ml_python(root: Path = ROOT) -> Path:
+    if INSTALLED and root == ROOT:
+        return Path(sys.executable)
     local = root / '.venv_ml' / 'Scripts' / 'python.exe'
     if local.is_file():
         return local
@@ -359,6 +364,11 @@ def supervised_analysis(samples, identity, provenance, *, cancel_event=None, art
     python = _resolve_ml_python(ROOT)
     if not python.is_file():
         raise RuntimeError('existing_ml_environment_required')
+    if INSTALLED:
+        if not all(find_spec(module) for module in ('beat_this', 'torch', 'torchaudio')):
+            raise RuntimeError('beat_this_dependencies_missing')
+        if not (Path.home() / CHECKPOINT).is_file():
+            raise RuntimeError('beat_this_model_missing')
     header = analysis_header(identity, provenance, len(samples), artwork_snapshot, dynamic_palette=dynamic_palette, director_version=director_version)
     env = dict(os.environ, OMP_NUM_THREADS='2', MKL_NUM_THREADS='2', OPENBLAS_NUM_THREADS='2')
     creationflags = (0x00004000 | 0x08000000) if os.name == 'nt' else 0

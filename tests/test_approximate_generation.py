@@ -10,10 +10,26 @@ import numpy as np
 
 from roomsync.approximate_acquisition import ProvisionalAcquisition, estimated_crop, acquire
 from roomsync.approximate_alignment import fingerprint, compare
-from roomsync.approximate_generation import analyze_provisional, store_bundle, load_bundle
+from roomsync.approximate_generation import analyze_provisional, store_bundle, load_bundle, supervised_analysis
 from roomsync.autopilot_cache import compatible_timeline
 from roomsync.rhythm_analyzer import RhythmProfile
 from tests.test_supervised_acquisition import fill, observe, packet
+
+
+class InstalledGenerationTests(unittest.TestCase):
+    def test_missing_model_or_dependencies_are_reported_before_worker_launch(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch('roomsync.approximate_generation.INSTALLED', True),
+            patch('roomsync.approximate_generation.Path.home', return_value=Path(directory)),
+            patch('roomsync.approximate_generation.find_spec') as dependency,
+            patch('roomsync.approximate_generation.subprocess.Popen') as launch,
+        ):
+            for found, reason in ((None, 'beat_this_dependencies_missing'), (object(), 'beat_this_model_missing')):
+                dependency.return_value = found
+                with self.assertRaisesRegex(RuntimeError, reason):
+                    supervised_analysis(None, {}, {})
+            launch.assert_not_called()
 
 
 def candidate():
