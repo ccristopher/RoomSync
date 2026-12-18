@@ -13,7 +13,7 @@
       <div class="brand">
         <span class="brand-mark" id="brand-mark"></span>
         <span class="brand-title">roomsync</span>
-        <span class="brand-sim-tag">SIM</span>
+        <span class="brand-sim-tag">Simulator</span>
         <span class="brand-sub" id="song-dna-sub">Connecting to RoomSync App…</span>
       </div>
 
@@ -27,32 +27,36 @@
 
         <!-- Maestro V6 Preview Controls -->
         <div class="compare-only-controls" id="compare-controls" style="display:none">
-          <button class="icon-btn active" id="btn-cider-sync" title="Automatically follow live Cider song &amp; playback position">Cider Sync: On</button>
+          <button class="icon-btn active" id="btn-cider-sync" title="Automatically follow live Cider song &amp; playback position">Cider sync on</button>
 
           <div class="field-group">
             <label for="sel-song">Song</label>
             <select id="sel-song"></select>
           </div>
 
-          <div class="field-group">
+          <div class="field-group" id="palette-field">
             <label for="sel-palette">Palette</label>
             <select id="sel-palette"></select>
           </div>
 
-          <div class="field-group">
+          <div class="field-group" id="density-field">
             <label for="sel-density">Density</label>
             <select id="sel-density"></select>
+          </div>
+          <div id="saved-settings" role="status" hidden>
+            <span id="saved-preset"></span>
+            <span>Learned shows use the saved palette and density</span>
           </div>
         </div>
 
         <div class="segmented" role="group" aria-label="View Mode">
-          <button class="seg-btn active" data-mode="live" title="Mirror your live RoomSync Desktop app 1-to-1 while listening in Cider (Key: 0)">Live Room</button>
-          <button class="seg-btn" data-mode="solo" title="Preview Maestro V6 choreography directly in the virtual bedroom (Key: 1)">Maestro V6</button>
+          <button class="seg-btn active" aria-pressed="true" data-mode="live" title="Mirror your live RoomSync Desktop app 1-to-1 while listening in Cider (Key: 0)">Live room</button>
+          <button class="seg-btn" aria-pressed="false" data-mode="solo" title="Preview Maestro V6 choreography directly in the virtual bedroom (Key: 1)">Maestro V6</button>
         </div>
 
-        <button class="icon-btn" id="btn-scorecard" style="display:none">Scorecard</button>
-        <button class="icon-btn" id="btn-sim-lights" title="Make the main RoomSync UI act as if Floor Lamp &amp; Sunset Projector are connected (dev preview)">UI Preview: Off</button>
-        <button class="icon-btn console-toggle-btn" id="btn-console" title="Open live Engine Activity Console (Key: C or `)">
+        <button class="icon-btn" id="btn-scorecard" aria-controls="scorecard-drawer" aria-expanded="false" style="display:none">Scorecard</button>
+        <button class="icon-btn" id="btn-sim-lights" title="Make the main RoomSync UI act as if Floor Lamp &amp; Sunset Projector are connected (dev preview)">UI preview off</button>
+        <button class="icon-btn console-toggle-btn" id="btn-console" aria-controls="console-drawer" aria-expanded="false" title="Open live Engine Activity Console (Key: C or `)">
           <span class="console-dot" id="console-dot"></span>
           <span>Console</span>
           <span class="console-unread" id="console-unread" style="display:none">0</span>
@@ -63,11 +67,11 @@
     <!-- Main Photorealistic 3D Bedroom Stage -->
     <main class="stage-wrap mode-live" id="stage-wrap">
       <!-- Floating Camera Presets -->
-      <div class="cam-overlay" id="cam-presets">
-        <button class="cam-btn active" data-cam="desk_pov">Desk POV</button>
-        <button class="cam-btn" data-cam="wide_alcove">Wide</button>
-        <button class="cam-btn" data-cam="corner_optics">Corner Optics</button>
-        <button class="cam-btn" data-cam="lamp_hero">H6076 + Wall</button>
+      <div class="cam-overlay" role="group" aria-label="Camera angle" id="cam-presets">
+        <button class="cam-btn active" aria-pressed="true" data-cam="desk_pov">Desk</button>
+        <button class="cam-btn" aria-pressed="false" data-cam="wide_alcove">Wide</button>
+        <button class="cam-btn" aria-pressed="false" data-cam="corner_optics">Corner</button>
+        <button class="cam-btn" aria-pressed="false" data-cam="lamp_hero">Lamp wall</button>
       </div>
 
       <!-- Primary Bedroom Viewport (Live Room or Maestro V6 Preview) -->
@@ -84,32 +88,32 @@
           </div>
           <div class="fx-pill" id="fx-a">EFFECT</div>
         </div>
-        <div class="pane-hud-bottom">
-          <div class="fixture-strip-bar" id="strip-a">
-            <div class="fix-unit">
-              <span class="fix-label">H6076</span>
-              <div class="seg-dots" id="dots-a-6076"></div>
-              <span class="fix-bri" id="bri-a-6076">0%</span>
-            </div>
-            <div class="fix-unit">
-              <span class="fix-label">H617A</span>
-              <div class="seg-dots" id="dots-a-617a"></div>
-              <span class="fix-bri" id="bri-a-617a">0%</span>
-            </div>
-            <div class="fix-unit">
-              <span class="fix-label">ZENGGE</span>
-              <div class="seg-dots"><div class="seg-dot zengge" id="dot-a-zengge"></div></div>
-              <span class="fix-bri" id="bri-a-zengge">0%</span>
-            </div>
-          </div>
-          <div class="pkt-badge" id="pkt-a">30 Hz mirror</div>
-        </div>
       </section>
+      <div class="pane-hud-bottom">
+        <div class="fixture-strip-bar" id="strip-a">
+          <div class="fix-unit">
+            <span class="fix-label">Floor lamp <small>H6076</small></span>
+            <div class="seg-dots" id="dots-a-6076"></div>
+            <span class="fix-bri" id="bri-a-6076">0%</span>
+          </div>
+          <div class="fix-unit">
+            <span class="fix-label">Light strip <small>H617A</small></span>
+            <div class="seg-dots" id="dots-a-617a"></div>
+            <span class="fix-bri" id="bri-a-617a">0%</span>
+          </div>
+          <div class="fix-unit">
+            <span class="fix-label">Projector <small>Zengge</small></span>
+            <div class="seg-dots"><div class="seg-dot zengge" id="dot-a-zengge"></div></div>
+            <span class="fix-bri" id="bri-a-zengge">0%</span>
+          </div>
+        </div>
+        <div class="pkt-badge" id="pkt-a">30 Hz mirror</div>
+      </div>
 
       <!-- Collapsible Maestro V6 Scorecard Drawer -->
       <aside class="scorecard-drawer" id="scorecard-drawer">
         <div class="sc-header">
-          <span class="sc-title">6-Axis Concert Scorecard</span>
+          <span class="sc-title">Concert scorecard</span>
           <span class="sc-delta" id="sc-delta">—</span>
         </div>
         <div id="sc-rows"></div>
@@ -120,7 +124,7 @@
         <div class="console-head">
           <div class="console-title-row">
             <span class="console-live-dot" id="console-live-dot"></span>
-            <h3>Activity Console</h3>
+            <h3>Activity console</h3>
             <span class="console-sub">Live engine feed</span>
           </div>
           <div class="console-actions">
@@ -135,16 +139,16 @@
           <span class="health-pill" id="health-lights">Lights: —</span>
         </div>
         <div class="console-filters" id="console-filters" role="group" aria-label="Console filters">
-          <button class="cf-btn active" data-cf="all">All</button>
-          <button class="cf-btn" data-cf="concert">Concert</button>
-          <button class="cf-btn" data-cf="autopilot">Autopilot</button>
-          <button class="cf-btn" data-cf="lights">Lights</button>
-          <button class="cf-btn" data-cf="cider">Cider</button>
-          <button class="cf-btn" data-cf="playback">Playback</button>
+          <button class="cf-btn active" aria-pressed="true" data-cf="all">All</button>
+          <button class="cf-btn" aria-pressed="false" data-cf="concert">Concert</button>
+          <button class="cf-btn" aria-pressed="false" data-cf="autopilot">Autopilot</button>
+          <button class="cf-btn" aria-pressed="false" data-cf="lights">Lights</button>
+          <button class="cf-btn" aria-pressed="false" data-cf="cider">Cider</button>
+          <button class="cf-btn" aria-pressed="false" data-cf="playback">Playback</button>
         </div>
         <div class="console-body" id="console-body">
           <div class="console-list" id="console-list"></div>
-          <button class="console-jump" id="btn-console-jump" style="display:none">↓ Jump to live</button>
+          <button class="console-jump" id="btn-console-jump" style="display:none">Jump to live</button>
         </div>
       </aside>
     </main>
@@ -156,7 +160,7 @@
         <div class="live-now-playing">
           <div class="live-art-box" id="live-art-box">
             <img id="live-art-thumb" alt="" style="display:none" />
-            <span class="live-art-fallback" id="live-art-fallback">♪</span>
+            <span class="live-art-fallback" id="live-art-fallback"><svg viewBox="0 0 16 16" width="16" height="16" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M2 6v4m4-8v12m4-10v8m4-7v6"/></svg></span>
           </div>
           <div class="live-track-meta">
             <div class="live-track-title" id="live-track-title">No track playing</div>
@@ -177,7 +181,7 @@
           <label class="slider-mini" title="Dim desktop monitors for dark concert viewing">
             Monitors <input type="range" id="rng-monitors-live" min="0" max="100" value="75" />
           </label>
-          <button class="icon-btn active" id="btn-pwm-live" title="Simulate ~65ms LED hardware PWM smoothing vs raw packets">PWM Smooth</button>
+          <button class="icon-btn active" id="btn-pwm-live" title="Simulate ~65ms LED hardware PWM smoothing vs raw packets">Smooth PWM</button>
         </div>
       </div>
 
@@ -185,15 +189,15 @@
       <div class="compare-console" id="compare-console" style="display:none">
         <div class="transport-row">
           <div class="transport-left">
-            <button class="play-btn" id="btn-play">▶ Play</button>
+            <button class="play-btn" id="btn-play">Play</button>
             <button class="icon-btn" id="btn-back">-5s</button>
             <button class="icon-btn" id="btn-fwd">+5s</button>
             <div class="time-readout" id="time-readout">0:00.0 <span>/ 0:00</span></div>
-            <div class="segmented" id="speed-bar">
-              <button class="seg-btn" data-speed="0.5">0.5x</button>
-              <button class="seg-btn active" data-speed="1">1x</button>
-              <button class="seg-btn" data-speed="1.5">1.5x</button>
-              <button class="seg-btn" data-speed="2">2x</button>
+            <div class="segmented" role="group" aria-label="Playback speed" id="speed-bar">
+              <button class="seg-btn" aria-pressed="false" data-speed="0.5">0.5x</button>
+              <button class="seg-btn active" aria-pressed="true" data-speed="1">1x</button>
+              <button class="seg-btn" aria-pressed="false" data-speed="1.5">1.5x</button>
+              <button class="seg-btn" aria-pressed="false" data-speed="2">2x</button>
             </div>
             <div class="landmarks-bar" id="landmarks-bar"></div>
           </div>
@@ -202,9 +206,9 @@
             <label class="slider-mini" title="Dim desktop monitors for dark concert viewing">
               Monitors <input type="range" id="rng-monitors" min="0" max="100" value="75" />
             </label>
-            <button class="icon-btn active" id="btn-pwm" title="Simulate ~65ms LED hardware PWM smoothing vs raw packets">PWM Smooth</button>
-            <button class="icon-btn" id="btn-synth" title="Toggle synthesized beat/energy audio monitor">Beat Monitor: Off</button>
-            <button class="icon-btn" id="btn-audio-file" title="Sync a local MP3/WAV/M4A file to the live simulator">Sync Audio File…</button>
+            <button class="icon-btn active" id="btn-pwm" title="Simulate ~65ms LED hardware PWM smoothing vs raw packets">Smooth PWM</button>
+            <button class="icon-btn" id="btn-synth" title="Toggle synthesized beat/energy audio monitor">Beat monitor off</button>
+            <button class="icon-btn" id="btn-audio-file" title="Sync a local MP3/WAV/M4A file to the live simulator">Sync audio…</button>
             <input type="file" id="inp-audio-file" accept="audio/*,video/*" style="display:none" />
           </div>
         </div>
@@ -212,7 +216,7 @@
         <div class="timeline-wrap" id="timeline-wrap" title="Click or drag to scrub Maestro V6 playback">
           <canvas id="timeline-canvas"></canvas>
           <div class="tl-labels">
-            <span class="tl-lbl-wf">Audio Energy</span>
+            <span class="tl-lbl-wf">Audio energy</span>
             <span class="tl-lbl-v6">Maestro V6</span>
           </div>
         </div>

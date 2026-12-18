@@ -68,6 +68,8 @@ You can also run the Bedroom Simulator standalone on the bundled sample song (`b
 .\.venv\Scripts\python.exe -m roomsync.concert_simulator --mode solo
 ```
 
+In the simulator's Maestro V6 view, use Palette and Density to regenerate a song from its feature profiles. Learned songs replay a saved timeline. Their settings are read-only because the cache omits the original analysis profiles.
+
 Or run the frontend offline Demo directly in a browser:
 
 ```powershell

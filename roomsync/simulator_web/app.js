@@ -1,3 +1,4 @@
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 /**
  * roomsync/simulator_web/app.js
  * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -174,7 +175,7 @@ async function setCiderSync(enabled) {
 }
 
 async function loadSong(songId, palette, density) {
-  showToast("Compiling Maestro V6…");
+  showToast(palette ? "Compiling Maestro V6…" : "Loading saved show…");
   try {
     const data = await postJson("/api/load", { song_id: songId, palette, density });
     applyFullState(data, false);
@@ -210,7 +211,8 @@ function applyFullState(data, applyInitialViewMode = false) {
     for (const s of data.songs) {
       const opt = document.createElement("option");
       opt.value = s.song_id;
-      const suffix = s.source === "learned" ? " ★ Learned" : (s.has_rhythm ? "" : " (DSP Beat)");
+      opt.dataset.source = s.source;
+      const suffix = s.source === "learned" ? " · Learned" : (s.has_rhythm ? "" : " (DSP Beat)");
       opt.textContent = `${s.artist} — ${s.title}${suffix}`;
       selSong.appendChild(opt);
     }
@@ -223,11 +225,13 @@ function applyFullState(data, applyInitialViewMode = false) {
     for (const p of data.palettes) {
       const opt = document.createElement("option");
       opt.value = p;
-      opt.textContent = p === "auto" ? "Auto (Synesthesia)" : p.replace(/_/g, " ");
+      opt.textContent = p === "auto" ? "Automatic" : p.replace(/_/g, " ");
       selPal.appendChild(opt);
     }
   }
-  selPal.value = data.active_palette || "auto";
+  const saved = data.can_recompose === false || data.loaded?.song?.source === "learned";
+  const defaults = data.preview_defaults;
+  selPal.value = defaults?.palette || data.active_palette || "auto";
 
   const selDen = $("sel-density");
   if (!selDen.options.length && data.densities) {
@@ -238,7 +242,15 @@ function applyFullState(data, applyInitialViewMode = false) {
       selDen.appendChild(opt);
     }
   }
-  selDen.value = data.active_density || "concert";
+  selDen.value = defaults?.density || data.active_density || "concert";
+  selPal.disabled = selDen.disabled = saved;
+  $("palette-field").hidden = $("density-field").hidden = saved;
+  $("saved-settings").hidden = !saved;
+  if (saved) {
+    const palette = data.loaded?.v6?.palette_name;
+    const density = data.can_recompose === false && data.active_density;
+    $("saved-preset").textContent = [palette, density && density + " density"].filter(Boolean).join(" · ");
+  }
 
   if (typeof data.sync_cider === "boolean") state.syncCider = data.sync_cider;
 
@@ -347,18 +359,18 @@ function updateFixtureStrip(prefix, snap) {
     for (let i = 0; i < dots.length; i++) {
       dots[i].style.backgroundColor = rgbCss(h6.segments?.[i] || h6.color, h6.brightness);
     }
-    $(`bri-${prefix}-6076`).textContent = h6.virtual ? `${h6.brightness}%·V` : (h6.connected === false ? "OFF" : `${h6.brightness}%`);
+    $(`bri-${prefix}-6076`).textContent = h6.virtual ? `${h6.brightness}%·V` : (h6.connected === false ? "Off" : `${h6.brightness}%`);
   }
   if (h1) {
     const dots = $(`dots-${prefix}-617a`).children;
     for (let i = 0; i < dots.length; i++) {
       dots[i].style.backgroundColor = rgbCss(h1.segments?.[i] || h1.color, h1.brightness);
     }
-    $(`bri-${prefix}-617a`).textContent = h1.virtual ? `${h1.brightness}%·V` : (h1.connected === false ? "OFF" : `${h1.brightness}%`);
+    $(`bri-${prefix}-617a`).textContent = h1.virtual ? `${h1.brightness}%·V` : (h1.connected === false ? "Off" : `${h1.brightness}%`);
   }
   if (zg) {
     $(`dot-${prefix}-zengge`).style.backgroundColor = rgbCss(zg.color, zg.brightness);
-    $(`bri-${prefix}-zengge`).textContent = zg.virtual ? `${zg.brightness}%·V` : (zg.connected === false ? "OFF" : `${zg.brightness}%`);
+    $(`bri-${prefix}-zengge`).textContent = zg.virtual ? `${zg.brightness}%·V` : (zg.connected === false ? "Off" : `${zg.brightness}%`);
   }
 }
 
@@ -378,11 +390,11 @@ function updateEnginePane(prefix, engineKey) {
   $(`score-${prefix}`).innerHTML = scorecard
     ? `Score <strong>${scorecard.overall_score.toFixed(1)}</strong>`
     : "Score <strong>—</strong>";
-  $(`pkt-${prefix}`).textContent = `${tel.cues_executed || 0} cues · ${tel.total_packets || 0} pkts`;
+  $(`pkt-${prefix}`).textContent = `${tel.cues_executed || 0} cues · ${tel.total_packets || 0} packets`;
 
   const fxEl = $(`fx-${prefix}`);
   if (tel.is_effect_active && tel.active_effect_type) {
-    fxEl.textContent = tel.active_effect_type.toUpperCase();
+    fxEl.textContent = tel.active_effect_type;
     fxEl.classList.add("visible");
   } else {
     fxEl.classList.remove("visible");
@@ -400,9 +412,9 @@ function updateHeaderStatus() {
     const src = lr?.source || "offline";
     mark.className = "brand-mark" + (src === "roomsync_app" ? " live-ok" : src === "cider_direct" ? " live-cider" : "");
     if (src === "roomsync_app") {
-      sub.textContent = "LIVE · Mirroring RoomSync Desktop";
+      sub.textContent = "Desktop mirror";
     } else if (src === "cider_direct") {
-      sub.textContent = "LIVE · Cider Direct";
+      sub.textContent = "Cider direct";
     } else {
       sub.textContent = "Waiting for RoomSync Desktop or Cider…";
     }
@@ -436,10 +448,10 @@ function updateHeaderStatus() {
       ? pb.title
       : (src === "roomsync_app" ? "Connected to RoomSync Desktop" : "Waiting for RoomSync Desktop or Cider");
     $("live-track-artist").textContent = hasTrack
-      ? `${pb.artist || "Unknown Artist"}${pb.clock_source ? ` · ${pb.clock_source} clock` : ""}`
+      ? `${pb.artist || "Unknown Artist"}${pb.clock_source ? ` · ${pb.clock_source === "cider" ? "Cider" : pb.clock_source} clock` : ""}`
       : (src === "roomsync_app"
-        ? "Play any song in Cider to see your virtual bedroom lights live"
-        : "Launch RoomSync normally or play a track in Cider");
+        ? "Play a song in Cider"
+        : "Open RoomSync or Cider");
 
     const pos = Number(pb.position_s || 0);
     const dur = Number(pb.duration_s || 0);
@@ -453,9 +465,9 @@ function updateHeaderStatus() {
     mark.className = "brand-mark" + (state.syncCider && lr?.playback?.matched_song_id ? " live-cider" : "");
     if (state.loaded) {
       const ld = state.loaded;
-      const syncTag = state.syncCider && lr?.playback?.matched_song_id === state.activeSongId ? " · CIDER SYNCED" : "";
+      const syncTag = state.syncCider && lr?.playback?.matched_song_id === state.activeSongId ? " · Cider synced" : "";
       sub.textContent =
-        `${ld.bpm.toFixed(1)} BPM (${ld.tempo_source === "ml_rhythm" ? "ML Beat This!" : "DSP"}) · ${ld.key_name} · DR ${ld.dynamic_range_db} dB${syncTag}`;
+        `${ld.bpm.toFixed(1)} BPM (${ld.tempo_source === "ml_rhythm" ? "Beat This" : "DSP"}) · ${ld.key_name} · DR ${ld.dynamic_range_db} dB${syncTag}`;
     }
   }
 }
@@ -464,42 +476,44 @@ function updateCiderSyncButton() {
   const btn = $("btn-cider-sync");
   if (!btn) return;
   const matched = Boolean(state.liveRoom?.playback?.matched_song_id);
-  btn.classList.toggle("active", state.syncCider);
+  setSelected(btn, state.syncCider);
   btn.textContent = state.syncCider
-    ? (matched ? "Cider Sync: Locked" : "Cider Sync: Auto")
-    : "Cider Sync: Off";
+    ? (matched ? "Cider synced" : "Auto sync")
+    : "Sync off";
 }
 
 function updatePaneHUDs() {
   if (state.viewMode === "live") {
     const lr = state.liveRoom;
     const src = lr?.source || "offline";
-    $("badge-a").style.display = "";
-    $("strip-a").parentElement.style.display = "";
-    $("badge-a").className = src === "roomsync_app" ? "engine-badge live-on" : "engine-badge";
-    $("pill-a").className = "badge-pill " + (src === "roomsync_app" ? "live" : src === "cider_direct" ? "cider" : "offline");
-    $("pill-a").textContent = src === "roomsync_app" ? "Live RoomSync" : src === "cider_direct" ? "Cider Live" : "Standby";
-    $("score-a").textContent = lr?.mode_label || "Virtual Bedroom";
-    $("sec-a").textContent = lr?.telemetry?.active_section || "Waiting for RoomSync App";
-    $("cue-a").textContent = lr?.telemetry?.active_cue_label || "Run RoomSync Desktop or play music in Cider";
+    // Source, mode and track already live in the header and transport.
+    const section = lr?.telemetry?.active_section;
+    const cue = lr?.telemetry?.active_cue_label;
+    const playback = lr?.playback;
+    const trackLabel = playback?.artist + " — " + playback?.title;
+    const detail = cue && cue !== trackLabel && cue !== playback?.title ? cue : "";
+    const heading = section && section !== lr?.mode_label ? section : "";
+    $("badge-a").hidden = !heading && !detail;
+    $("sec-a").textContent = heading;
+    $("cue-a").textContent = detail;
     $("fx-a").classList.remove("visible");
     if (lr) {
       updateFixtureStrip("a", lr);
       const rev = lr.revision || 0;
-      $("pkt-a").textContent = src === "roomsync_app" ? `30 Hz mirror · rev ${rev}` : src === "cider_direct" ? "Cider direct" : "Listening on :8765";
+      $("pkt-a").textContent = src === "roomsync_app" ? `30 Hz · rev ${rev}` : src === "cider_direct" ? "Cider direct" : "Listening on :8765";
     }
   } else {
-    $("badge-a").style.display = "";
-    $("strip-a").parentElement.style.display = "";
+    $("badge-a").hidden = false;
     updateEnginePane("a", "v6");
   }
 }
 
 function updateTransportButtons() {
-  $("btn-play").textContent = state.paused ? "▶ Play" : "❚❚ Pause";
+  $("btn-play").textContent = state.paused ? "Play" : "Pause";
+  $("btn-play").classList.toggle("playing", !state.paused);
   $("time-readout").innerHTML = `${fmtTime(state.timeS)} <span>/ ${fmtTimeShort(state.durationS)}</span>`;
   document.querySelectorAll("#speed-bar .seg-btn").forEach((b) => {
-    b.classList.toggle("active", Math.abs(parseFloat(b.dataset.speed) - state.speed) < 0.05);
+    setSelected(b, Math.abs(parseFloat(b.dataset.speed) - state.speed) < 0.05);
   });
 }
 
@@ -534,13 +548,13 @@ function drawTimeline() {
     for (let i = 0; i < wf.length; i++) {
       const e = wf[i];
       const bh = Math.max(2, e * (rowH - 4));
-      ctx.fillStyle = `rgba(180, 200, 235, ${0.14 + 0.36 * e})`;
+      ctx.fillStyle = `rgba(173, 179, 190, ${0.14 + 0.36 * e})`;
       ctx.fillRect(i * bw, rowH - 2 - bh, Math.max(1, bw - 0.8), bh);
     }
 
     for (const m of ld.markers || []) {
       const mx = xAt(m.time_s);
-      ctx.fillStyle = m.event_type === "drop" ? "rgba(74,217,145,0.85)" : "rgba(74,217,145,0.35)";
+      ctx.fillStyle = m.event_type === "drop" ? "rgba(255,177,101,0.85)" : "rgba(255,177,101,0.35)";
       ctx.fillRect(mx - 0.75, 2, 1.5, rowH - 3);
     }
 
@@ -552,10 +566,10 @@ function drawTimeline() {
         const low = (s.name || "").toLowerCase();
         let fill = tintFallback;
         if (low.includes("climax")) fill = "rgba(248, 168, 72, 0.44)";
-        else if (low.includes("chorus") || low.includes("drop")) fill = "rgba(235, 108, 164, 0.30)";
-        else if (low.includes("buildup") || low.includes("riser")) fill = "rgba(250, 204, 88, 0.25)";
-        else if (low.includes("breakdown") || low.includes("outro") || low.includes("curtain")) fill = "rgba(72, 184, 198, 0.24)";
-        else if (low.includes("solo") || low.includes("bridge")) fill = "rgba(128, 224, 188, 0.30)";
+        else if (low.includes("chorus") || low.includes("drop")) fill = "rgba(255, 177, 101, 0.30)";
+        else if (low.includes("buildup") || low.includes("riser")) fill = "rgba(255, 177, 101, 0.25)";
+        else if (low.includes("breakdown") || low.includes("outro") || low.includes("curtain")) fill = "rgba(173, 179, 190, 0.24)";
+        else if (low.includes("solo") || low.includes("bridge")) fill = "rgba(173, 179, 190, 0.30)";
         ctx.fillStyle = fill;
         ctx.fillRect(x0 + 0.5, yTop + 1, Math.max(1, x1 - x0 - 1), rh - 2);
       }
@@ -574,7 +588,7 @@ function drawTimeline() {
       }
     };
 
-    drawTrack(ld.v6, rowH, rowH, "rgba(155, 130, 230, 0.20)", "rgba(246, 184, 96, 0.90)");
+    drawTrack(ld.v6, rowH, rowH, "rgba(173, 179, 190, 0.20)", "rgba(246, 184, 96, 0.90)");
   }
 
   const px = xAt(state.timeS);
@@ -681,7 +695,7 @@ function animate(nowMs) {
   const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
   lastFrameMs = nowMs;
 
-  const cLerp = 1.0 - Math.exp(-dt * 8.5);
+  const cLerp = reducedMotion.matches ? 1 : 1.0 - Math.exp(-dt * 8.5);
   state.camera.yaw += (state.targetCamera.yaw - state.camera.yaw) * cLerp;
   state.camera.pitch += (state.targetCamera.pitch - state.camera.pitch) * cLerp;
   state.camera.dist += (state.targetCamera.dist - state.camera.dist) * cLerp;
@@ -727,6 +741,12 @@ function animate(nowMs) {
 // ---------------------------------------------------------------------------
 // Wire UI Interactions & Keyboard Shortcuts
 // ---------------------------------------------------------------------------
+function setSelected(button, active) {
+  button.classList.toggle("active", active);
+  const stateKey = button.hasAttribute("aria-controls") ? "aria-expanded" : "aria-pressed";
+  button.setAttribute(stateKey, String(Boolean(active)));
+}
+
 function setViewMode(mode) {
   const cleanMode = mode === "solo" ? "solo" : "live";
   state.viewMode = cleanMode;
@@ -739,10 +759,10 @@ function setViewMode(mode) {
   $("compare-console").style.display = isLive ? "none" : "flex";
   if (isLive) {
     $("scorecard-drawer").classList.remove("open");
-    $("btn-scorecard").classList.remove("active");
+    setSelected($("btn-scorecard"), false);
   }
   document.querySelectorAll("[data-mode]").forEach((b) => {
-    b.classList.toggle("active", b.dataset.mode === cleanMode);
+    setSelected(b, b.dataset.mode === cleanMode);
   });
   updateHeaderStatus();
   updatePaneHUDs();
@@ -761,8 +781,8 @@ function togglePwmSmoothing() {
   state.pwmSmoothing = !state.pwmSmoothing;
   for (const id of ["btn-pwm", "btn-pwm-live"]) {
     const el = $(id);
-    el.classList.toggle("active", state.pwmSmoothing);
-    el.textContent = state.pwmSmoothing ? "PWM Smooth" : "Raw Packets";
+    setSelected(el, state.pwmSmoothing);
+    el.textContent = state.pwmSmoothing ? "Smooth PWM" : "Raw packets";
   }
 }
 
@@ -786,7 +806,7 @@ function setupCameraOrbit(paneEl) {
     lastY = e.clientY;
     state.targetCamera.yaw = Math.max(-0.95, Math.min(0.95, state.targetCamera.yaw - dx * 0.0045));
     state.targetCamera.pitch = Math.max(-0.12, Math.min(0.68, state.targetCamera.pitch + dy * 0.0038));
-    document.querySelectorAll(".cam-btn").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".cam-btn").forEach((b) => setSelected(b, false));
   });
 
   const endDrag = () => { dragging = false; };
@@ -829,7 +849,12 @@ async function init() {
   setupTimelineScrub();
 
   const reloadFromSelectors = () => {
-    loadSong($("sel-song").value, $("sel-palette").value, $("sel-density").value);
+    const song = $("sel-song");
+    if (song.selectedOptions[0]?.dataset.source === "learned") {
+      loadSong(song.value);
+    } else {
+      loadSong(song.value, $("sel-palette").value, $("sel-density").value);
+    }
   };
   $("sel-song").addEventListener("change", reloadFromSelectors);
   $("sel-palette").addEventListener("change", reloadFromSelectors);
@@ -850,7 +875,7 @@ async function init() {
       const preset = CAMERA_PRESETS[b.dataset.cam];
       if (!preset) return;
       state.targetCamera = { ...preset, target: [...preset.target] };
-      document.querySelectorAll(".cam-btn").forEach((btn) => btn.classList.toggle("active", btn === b));
+      document.querySelectorAll(".cam-btn").forEach((btn) => setSelected(btn, btn === b));
     });
   });
 
@@ -858,7 +883,7 @@ async function init() {
     const dr = $("scorecard-drawer");
     const opening = !dr.classList.contains("open");
     dr.classList.toggle("open", opening);
-    $("btn-scorecard").classList.toggle("active", opening);
+    setSelected($("btn-scorecard"), opening);
     if (opening && consoleState.open) setConsoleOpen(false);
   });
 
@@ -866,7 +891,7 @@ async function init() {
   $("btn-console-close").addEventListener("click", () => setConsoleOpen(false));
   $("btn-console-raw").addEventListener("click", () => {
     consoleState.raw = !consoleState.raw;
-    $("btn-console-raw").classList.toggle("active", consoleState.raw);
+    setSelected($("btn-console-raw"), consoleState.raw);
     renderConsole();
   });
   $("btn-console-clear").addEventListener("click", async () => {
@@ -897,7 +922,7 @@ async function init() {
   document.querySelectorAll("[data-cf]").forEach((btn) => {
     btn.addEventListener("click", () => {
       consoleState.filter = btn.dataset.cf;
-      document.querySelectorAll("[data-cf]").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll("[data-cf]").forEach((b) => setSelected(b, b === btn));
       renderConsole();
     });
   });
@@ -922,8 +947,8 @@ async function init() {
   $("btn-synth").addEventListener("click", () => {
     const next = !synth.enabled;
     synth.setEnabled(next);
-    $("btn-synth").classList.toggle("active", next);
-    $("btn-synth").textContent = next ? "Beat Monitor: On" : "Beat Monitor: Off";
+    setSelected($("btn-synth"), next);
+    $("btn-synth").textContent = next ? "Beat monitor on" : "Beat monitor off";
   });
 
   $("btn-audio-file").addEventListener("click", () => $("inp-audio-file").click());
@@ -936,8 +961,8 @@ async function init() {
     $("btn-audio-file").textContent = `Audio: ${file.name.slice(0, 16)}`;
     if (synth.enabled) {
       synth.setEnabled(false);
-      $("btn-synth").classList.remove("active");
-      $("btn-synth").textContent = "Beat Monitor: Off";
+      setSelected($("btn-synth"), false);
+      $("btn-synth").textContent = "Beat monitor off";
     }
   });
 
@@ -954,10 +979,10 @@ async function init() {
       if (consoleState.open) setConsoleOpen(false);
       if ($("scorecard-drawer").classList.contains("open")) {
         $("scorecard-drawer").classList.remove("open");
-        $("btn-scorecard").classList.remove("active");
+        setSelected($("btn-scorecard"), false);
       }
     } else if (state.viewMode !== "live") {
-      if (e.code === "Space") {
+      if (e.code === "Space" && e.target.tagName !== "BUTTON") {
         e.preventDefault();
         playToggle();
       } else if (e.code === "ArrowLeft") {
@@ -1010,10 +1035,10 @@ function setConsoleOpen(open) {
   const drawer = $("console-drawer");
   drawer.classList.toggle("open", consoleState.open);
   drawer.setAttribute("aria-hidden", consoleState.open ? "false" : "true");
-  $("btn-console").classList.toggle("active", consoleState.open);
+  setSelected($("btn-console"), consoleState.open);
   if (consoleState.open) {
     $("scorecard-drawer").classList.remove("open");
-    $("btn-scorecard").classList.remove("active");
+    setSelected($("btn-scorecard"), false);
     consoleState.unread = 0;
     updateConsoleBadge();
     renderConsole();
@@ -1086,8 +1111,8 @@ function updateConsoleHealth() {
     const connectedToApp = lr.source === "roomsync_app";
     const active = Boolean(lr.dev_virtual_lights);
     simBtn.disabled = !connectedToApp;
-    simBtn.classList.toggle("active", connectedToApp && active);
-    simBtn.textContent = active ? "UI Preview: On" : "UI Preview: Off";
+    setSelected(simBtn, connectedToApp && active);
+    simBtn.textContent = active ? "UI preview on" : "UI preview off";
   }
 }
 
@@ -1150,7 +1175,7 @@ function renderConsole() {
   });
 
   if (items.length === 0) {
-    list.innerHTML = `<div class="console-empty">No matching engine events yet.</div>`;
+    list.innerHTML = `<div class="console-empty">No matching events</div>`;
     return;
   }
 

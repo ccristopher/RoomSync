@@ -321,6 +321,13 @@ class TestDualConcertSimulationEngineAndServer(unittest.TestCase):
         self.assertEqual(res["active_palette"], "cyber_neon")
         self.assertEqual(res["active_density"], "dense")
         self.assertGreater(res["loaded"]["scorecard_v6"]["overall_score"], 60.0)
+        self.assertTrue(res["can_recompose"])
+        sparse = self._post_json("/api/load", {"song_id": "estranged", "palette": "cyber_neon", "density": "sparse"})
+        warm = self._post_json("/api/load", {"song_id": "estranged", "palette": "warm_nostalgia", "density": "sparse"})
+        self.assertLess(len(sparse["loaded"]["v6"]["cues"]), len(res["loaded"]["v6"]["cues"]))
+        self.assertNotEqual(sparse["loaded"]["v6"]["palette_name"], warm["loaded"]["v6"]["palette_name"])
+        self.assertNotEqual([c["h617a_color"] for c in sparse["loaded"]["v6"]["cues"]],
+                            [c["h617a_color"] for c in warm["loaded"]["v6"]["cues"]])
 
     def test_06_sync_api_and_artwork_proxy(self) -> None:
         res = self._post_json("/api/sync", {"sync_cider": False})
@@ -503,7 +510,17 @@ class TestLiveAppMirrorAndDesktopFlags(unittest.TestCase):
 
                 matched_id = match_catalog_song(engine.catalog, "Faye Webster", "Thinking About You")
                 self.assertIsNotNone(matched_id)
+                engine.load_song("estranged", palette="cyber_neon", density="dense")
                 loaded = engine.load_song(matched_id)
+                self.assertFalse(loaded["can_recompose"])
+                self.assertEqual(loaded["active_palette"], pair_out["v6_palette_name"])
+                self.assertEqual(loaded["active_density"], "concert")
+                self.assertEqual(loaded["preview_defaults"], {"palette": "cyber_neon", "density": "dense"})
+                replay = engine.load_song(matched_id, palette="indie_twilight", density="sparse")
+                self.assertEqual(replay["loaded"]["v6"], loaded["loaded"]["v6"])
+                self.assertEqual(replay["active_density"], loaded["active_density"])
+                self.assertEqual(sum(k[0] == matched_id for k in engine._cache), 1)
+                self.assertTrue(engine.load_song("estranged")["can_recompose"])
                 self.assertEqual(loaded["active_song_id"], matched_id)
                 self.assertEqual(loaded["loaded"]["song"]["source"], "learned")
                 self.assertGreater(len(loaded["loaded"]["v6"]["cues"]), 0)

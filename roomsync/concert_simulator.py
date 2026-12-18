@@ -1795,7 +1795,10 @@ class DualConcertSimulationEngine:
         if dens not in ("sparse", "concert", "dense"):
             dens = "concert"
 
-        cache_key = (entry.song_id, pal, dens)
+        # Learned bundles contain a finished show, not the profiles needed to
+        # recompose it. Keep one cache entry and preserve the last editable preset.
+        learned = entry.pair_path is not None
+        cache_key = (entry.song_id, "", "") if learned else (entry.song_id, pal, dens)
         with self._load_lock:
             bundle = self._cache.get(cache_key)
             if bundle is None:
@@ -1804,8 +1807,9 @@ class DualConcertSimulationEngine:
 
             self._current_bundle = bundle
             self._current_song_id = entry.song_id
-            self._current_palette = pal
-            self._current_density = dens
+            if not learned:
+                self._current_palette = pal
+                self._current_density = dens
 
             self.clock.reset_duration(bundle["duration_s"])
             self.rig_v6.attach_timeline(bundle["tl_v6"], self.clock)
@@ -2058,6 +2062,7 @@ class DualConcertSimulationEngine:
 
     def full_state_snapshot(self) -> Dict[str, Any]:
         b = self._current_bundle
+        learned = bool(b and b["song"]["source"] == "learned")
         t = self.clock.current_time()
         live_room = self._compose_live_room_frame(self.mirror.snapshot())
         base = {
@@ -2070,8 +2075,10 @@ class DualConcertSimulationEngine:
             "palettes": ["auto", "concert_standard", "indie_twilight", "dreamy_ethereal", "warm_nostalgia", "cyber_neon", "velvet_noir", "solar_euphoria"],
             "densities": ["sparse", "concert", "dense"],
             "active_song_id": self._current_song_id,
-            "active_palette": self._current_palette,
-            "active_density": self._current_density,
+            "can_recompose": not learned,
+            "active_palette": b["v6_summary"]["palette_name"] if learned else self._current_palette,
+            "active_density": b["tl_v6"].metadata.get("density") if learned else self._current_density,
+            "preview_defaults": {"palette": self._current_palette, "density": self._current_density},
             "transport": {
                 "time_s": round(t, 3),
                 "duration_s": round(self.clock.duration_s, 3),
