@@ -27,7 +27,15 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import yaml
+
 logger = logging.getLogger(__name__)
+
+_PLAYBACK_AUTH_ERROR = (
+    "Cider API returned 403 Unauthorized. Grant RoomSync Playback in Cider Settings > "
+    "Connectivity or set CIDER_API_TOKEN to a token with Playback access."
+)
+_LIBRARY_AUTH_ERROR = "Animated artwork requires Cider Library access. Static artwork remains available."
 
 DEFAULT_CIDER_URL = "http://127.0.0.1:10767"
 
@@ -109,12 +117,8 @@ class CiderTrack:
 # Token Auto-Discovery (Sanctioned Local Cache Fallback)
 # ---------------------------------------------------------------------------
 
-def _find_token_in_cider_config() -> Optional[str]:
-    """
-    Search known local Cider configuration paths (e.g. Microsoft Store or Roaming)
-    for a user-configured token under connectivity.apiTokens.
-    Returns the token string if found, or None.
-    """
+def _configured_tokens() -> dict[str, str]:
+    """Read only RoomSync grants. Cider 4.1 writes indentless YAML sequences."""
     candidates = []
 
     # 1. Windows Store package path (typical on Windows 10/11)
@@ -137,25 +141,34 @@ def _find_token_in_cider_config() -> Optional[str]:
         if dotnet_roaming.is_file():
             candidates.append(dotnet_roaming)
 
+    tokens = {}
     for cfg_path in candidates:
         try:
-            content = cfg_path.read_text(encoding="utf-8", errors="ignore")
-            # Parse apiTokens: [...] without external pyyaml dependency
-            # Looks for: token: "..." or token: '...' or token: abc...
-            if "apiTokens:" in content:
-                # Find the token under apiTokens
-                idx = content.find("apiTokens:")
-                section = content[idx:idx + 500]
-                m = re.search(r'token:\s*["\']?([a-zA-Z0-9_\-]+)["\']?', section)
-                if m:
-                    tok = m.group(1).strip()
-                    if tok and tok != "[]" and tok != "<redacted>":
-                        logger.debug("Discovered Cider API token in %s", cfg_path)
-                        return tok
-        except Exception as exc:
-            logger.debug("Could not read Cider config at %s: %s", cfg_path, exc)
-
-    return None
+            config = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, yaml.YAMLError, RecursionError):
+            # YAML diagnostics may include a line containing a credential.
+            continue
+        section = config.get("connectivity") if isinstance(config, dict) else None
+        grants = section.get("apiTokens") if isinstance(section, dict) else None
+        if not isinstance(grants, list):
+            continue
+        for grant in grants:
+            if not isinstance(grant, dict):
+                continue
+            name, token = grant.get("name"), grant.get("token")
+            if not isinstance(name, str) or not re.match(r"^roomsync\b", name, re.I):
+                continue
+            if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", token):
+                continue
+            scopes = grant.get("scopes", ["playback"])  # legacy unscoped grant
+            if not isinstance(scopes, list):
+                continue
+            for scope in ("playback", "audio", "library"):
+                if scope == "audio" and "playback" not in scopes:
+                    continue  # MixingEvidence also probes playback readiness.
+                if scope in scopes and (scope not in tokens or len(scopes) < tokens[scope][0]):
+                    tokens[scope] = (len(scopes), token)
+    return {scope: value for scope, (_, value) in tokens.items()}
 
 
 # ---------------------------------------------------------------------------
@@ -190,13 +203,12 @@ class CiderClient:
         self._urlopen = urlopen
         self.probe_readiness: bool = (urlopen is None) if probe_readiness is None else bool(probe_readiness)
 
-        resolved_token = token
-        if not resolved_token:
-            resolved_token = os.environ.get("CIDER_API_TOKEN") or os.environ.get("CIDER_TOKEN")
-        if not resolved_token:
-            resolved_token = _find_token_in_cider_config()
-
-        self._token: Optional[str] = resolved_token.strip() if resolved_token else None
+        resolved_token = token or os.environ.get("CIDER_API_TOKEN") or os.environ.get("CIDER_TOKEN")
+        self._discover = not resolved_token and self.base_url == DEFAULT_CIDER_URL
+        grants = _configured_tokens() if self._discover else {}
+        self._token = resolved_token.strip() if resolved_token else grants.get("playback")
+        self._library_token = grants.get("library") if self._discover else self._token
+        self.library_status = "unverified" if self._library_token else "requires_library_scope"
         self._rpc_ready: bool = False
 
     @property
@@ -204,9 +216,23 @@ class CiderClient:
         """True if an authentication token is configured."""
         return self._token is not None and len(self._token) > 0
 
+    def refresh_grants(self) -> bool:
+        """Refresh discovered grants after a denial, preserving explicit credentials."""
+        if not self._discover:
+            return False
+        grants = _configured_tokens()
+        previous = self._token
+        self._token = grants.get("playback")
+        self._library_token = grants.get("library")
+        self.library_status = "unverified" if self._library_token else "requires_library_scope"
+        return bool(self._token and previous != self._token)
+
     def set_token(self, token: Optional[str]) -> None:
         """Update active API token."""
+        self._discover = False
         self._token = token.strip() if token else None
+        self._library_token = self._token
+        self.library_status = "unverified" if self._token else "requires_library_scope"
 
     def __repr__(self) -> str:
         token_status = f"[SET, len={len(self._token)}]" if self._token else "[NOT SET]"
@@ -321,11 +347,8 @@ class CiderClient:
                     pass
 
             if status == 403:
-                if attempt == 0:
-                    refreshed = _find_token_in_cider_config()
-                    if refreshed and refreshed.strip() != self._token:
-                        self._token = refreshed.strip()
-                        continue
+                if attempt == 0 and self.refresh_grants():
+                    continue
                 return (False, 403)
             if status in (404, 405, 501):
                 return (True, status)
@@ -340,7 +363,8 @@ class CiderClient:
             return (False, status)
         return (False, None)
 
-    def request_token(self, app_name: str = "RoomSync", timeout: float = 120.0) -> str:
+    def request_token(self, app_name: str = "RoomSync", timeout: float = 120.0, *,
+                      audio: bool = False, library: bool = False) -> str:
         """
         Programmatically request an API token from Cider using POST /api/v2/auth/request.
         Cider will display a consent dialog to the user.
@@ -350,6 +374,10 @@ class CiderClient:
             "app_name": app_name,
             "scopes": ["playback"],
         }
+        if audio:
+            req_data["scopes"].append("audio")
+        if library:
+            req_data["scopes"].append("library")
         req = self._build_request("/api/v2/auth/request", data=req_data, method="POST")
 
         try:
@@ -358,17 +386,16 @@ class CiderClient:
                 token = body.get("data", {}).get("token")
                 if not token:
                     raise CiderRequestError("Cider approved auth request but returned no token.")
-                self._token = str(token)
+                self.set_token(str(token))
                 return self._token
         except urllib.error.HTTPError as exc:
-            body_txt = exc.read().decode("utf-8", errors="ignore")
             if exc.code == 403:
                 raise CiderAuthError("Cider authorization request was denied by the user.") from exc
             if exc.code == 408:
                 raise CiderAuthError("Cider authorization request timed out waiting for user approval.") from exc
             if exc.code == 409:
                 raise CiderRequestError("Another authorization request is currently pending in Cider.") from exc
-            raise CiderRequestError(f"Cider auth/request failed with HTTP {exc.code}: {body_txt}") from exc
+            raise CiderRequestError(f"Cider auth/request failed with HTTP {exc.code}") from exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise CiderConnectionError(f"Could not reach Cider on {self.base_url}: {exc}") from exc
 
@@ -391,14 +418,7 @@ class CiderClient:
                 raise CiderConnectionError(f"Could not connect to Cider on {self.base_url}: port closed")
             ready, status = self.probe_rpc_ready(timeout=min(0.4, self.timeout))
             if status == 403:
-                raise CiderAuthError(
-                    "Cider API returned 403 Unauthorized.\n"
-                    "Please provide a valid API token via the CIDER_API_TOKEN environment variable:\n"
-                    "  $env:CIDER_API_TOKEN = '<your_token>'\n"
-                    "Or pass --cider-token <token>.\n"
-                    "To generate a token:\n"
-                    "  In Cider: Settings -> Connectivity -> Manage External Application Access -> Create New Token (Scope: playback)"
-                )
+                raise CiderAuthError(_PLAYBACK_AUTH_ERROR)
             if not ready:
                 raise CiderConnectionError(f"Cider frontend RPC not ready yet on {self.base_url}")
             self._rpc_ready = True
@@ -413,21 +433,10 @@ class CiderClient:
             except urllib.error.HTTPError as exc:
                 body = exc.read().decode("utf-8", errors="ignore")
                 if exc.code == 403:
-                    if attempt == 0:
-                        refreshed = _find_token_in_cider_config()
-                        if refreshed and refreshed.strip() != self._token:
-                            self._token = refreshed.strip()
-                            continue
+                    if attempt == 0 and self.refresh_grants():
+                        continue
                     self._rpc_ready = False
-                    raise CiderAuthError(
-                        "Cider API returned 403 Unauthorized.\n"
-                        "Please provide a valid API token via the CIDER_API_TOKEN environment variable:\n"
-                        "  $env:CIDER_API_TOKEN = '<your_token>'\n"
-                        "Or pass --cider-token <token>.\n"
-                        "To generate a token:\n"
-                        "  1. In Cider: Settings -> Connectivity -> Manage External Application Access -> Create New Token (Scope: playback)\n"
-                        "  2. Or run: py -m roomsync.cider_demo --request-token"
-                    ) from exc
+                    raise CiderAuthError(_PLAYBACK_AUTH_ERROR) from exc
                 if exc.code == 404:
                     # No current track loaded or empty queue
                     return None
@@ -513,19 +522,30 @@ class CiderClient:
         )
 
     def run_amapi(self, path: str, timeout: Optional[float] = None) -> dict:
-        """Query Cider's local Apple Music catalog/library proxy (/api/v1/amapi/run-v3)."""
-        req = self._build_request("/api/v1/amapi/run-v3", data={"path": path}, method="POST")
+        """Use Cider's read-only Apple Music proxy, falling back on older hosts."""
+        if not path.startswith("/v1/") or ".." in path.split("/"):
+            raise ValueError("Expected an Apple Music /v1/ path")
+        if not self._library_token or self.library_status == "requires_library_scope":
+            raise CiderAuthError(_LIBRARY_AUTH_ERROR)
         req_timeout = self.timeout if timeout is None else timeout
-        try:
-            with urllib.request.urlopen(req, timeout=req_timeout) as resp:
-                return json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            body = exc.read().decode("utf-8", errors="ignore")
-            if exc.code == 403:
-                raise CiderAuthError("Cider API returned 403 Unauthorized during AMAPI lookup.") from exc
-            raise CiderRequestError(f"Cider AMAPI error (HTTP {exc.code}): {body}") from exc
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-            raise CiderConnectionError(f"Could not query Cider AMAPI on {self.base_url}: {exc}") from exc
+        for legacy in (False, True):
+            req = (self._build_request("/api/v1/amapi/run-v3", data={"path": path}, method="POST")
+                   if legacy else self._build_request("/api/v2/amapi/raw" + path))
+            req.add_header("apptoken", self._library_token)
+            try:
+                with self._open(req, timeout=req_timeout) as resp:
+                    result = json.loads(resp.read().decode("utf-8"))
+                    self.library_status = "available"
+                    return result
+            except urllib.error.HTTPError as exc:
+                if exc.code in (401, 403):
+                    self.library_status = "requires_library_scope"
+                    raise CiderAuthError(_LIBRARY_AUTH_ERROR) from exc
+                if not legacy and exc.code in (404, 405):
+                    continue
+                raise CiderRequestError(f"Cider AMAPI error (HTTP {exc.code})") from exc
+            except (OSError, json.JSONDecodeError) as exc:
+                raise CiderConnectionError("Could not query Cider AMAPI") from exc
 
 
 # ---------------------------------------------------------------------------

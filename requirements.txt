@@ -40,3 +40,6 @@ soundfile>=0.12.0,<1.0
 # Desktop UI host (Windows Edge WebView2):
 #   - Hosts the built React instrument in a native desktop window.
 pywebview>=6.0,<7.0
+
+# Parse Cider permissions from local configuration.
+PyYAML>=6.0.3,<7

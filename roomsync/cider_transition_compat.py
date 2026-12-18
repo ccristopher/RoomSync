@@ -11,13 +11,12 @@ import ctypes
 import hashlib
 import json
 import os
-import re
 from pathlib import Path
 import threading
 import time
 import urllib.request
 
-from roomsync.cider import CiderClient
+from roomsync.cider import CiderClient, _configured_tokens
 from roomsync.live_content_sync import LivePlaybackEvents
 from roomsync.process_loopback import find_cider_root
 
@@ -27,28 +26,42 @@ COMPLETION = 'roomsync.ciderNonoverlapCompletion'
 GAPLESS_START = 'roomsync.ciderGaplessStart'
 
 
+# Cider 4.1.0.11126 splits the player from the API event bridge. The player
+# emits the true mode, but the bridge labels all three modes as crossfade.
+# Both must match before interpreting an ambiguous transition.
+BRIDGE_41 = 'd0d5ae59f0d860af631520123e8d5d2530b08ab3bc4d95db62ffd84cce73a190'
+PLAYER_41 = '2360d6000d0dd9b0874fc275f6f3e66cbd162dcfd595f2bb71b52e1ab4bb7209'
+
+
 def audio_client():
-    """Find an already approved audio token without editing protected cider.py."""
-    candidates=[]
-    if os.environ.get('LOCALAPPDATA'):
-        candidates.extend((Path(os.environ['LOCALAPPDATA'])/'Packages').glob(
-            'CiderCollective.Cider_*/LocalCache/Roaming/sh.cider.dotnet/spa-config.yml'))
-    if os.environ.get('APPDATA'):
-        candidates.extend(Path(os.environ['APPDATA'])/p/'spa-config.yml' for p in ('Cider','sh.cider.dotnet'))
-    for path in candidates:
-        try:
-            content=path.read_text(encoding='utf-8')
-            if 'apiTokens:' not in content:continue
-            rows=[]
-            for line in content.split('apiTokens:',1)[1].splitlines()[1:]:
-                if line.strip() and not line.startswith('    '):break
-                rows.append(line)
-            for entry in re.split(r'(?m)^    - ', '\n'.join(rows)):
-                scopes=set(re.findall(r'(?m)^        - ([a-z]+)\s*$',entry))
-                match=re.search(r'token:\s*["\']?([a-zA-Z0-9_\-]+)',entry)
-                if match and 'audio' in scopes:return CiderClient(token=match.group(1),timeout=1)
-        except OSError:continue
-    return CiderClient(timeout=1)
+    token = (os.environ.get('CIDER_AUDIO_TOKEN') or os.environ.get('CIDER_API_TOKEN')
+             or os.environ.get('CIDER_TOKEN') or _configured_tokens().get('audio'))
+    return CiderClient(token=token, timeout=1)
+
+
+def _asset_digest(asset):
+    if asset.is_file() and asset.stat().st_size <= 32 * 1024 * 1024:
+        return hashlib.sha256(asset.read_bytes()).hexdigest()
+    return None
+
+
+def _recognized(host):
+    return (host.get('spa_sha256') == KNOWN_SPA_SHA256 or
+            (host.get('spa_sha256') == BRIDGE_41 and host.get('player_sha256') == PLAYER_41))
+
+
+def _verified_assets(directory):
+    bridges = list(directory.glob('podrouter-store-*.js'))
+    players = list(directory.glob('mklite-*.js'))
+    if len(bridges) == len(players) == 1:
+        host = dict(spa_sha256=_asset_digest(bridges[0]), player_sha256=_asset_digest(players[0]))
+    elif not bridges and not players:
+        host = dict(spa_sha256=_asset_digest(directory / 'index-qEDqm_MS.js'))
+    else:
+        raise ValueError('unrecognized_cider_transition_host')
+    if not _recognized(host):
+        raise ValueError('unrecognized_cider_transition_host')
+    return host
 
 
 def installed_host():
@@ -68,13 +81,8 @@ def installed_host():
         name = ctypes.create_unicode_buffer(size.value)
         if not kernel.QueryFullProcessImageNameW(handle, 0, name, ctypes.byref(size)):
             raise OSError('cider_host_path_unavailable')
-        asset = Path(name.value).parent/'Resources'/'spa'/'assets'/'index-qEDqm_MS.js'
-        if not asset.is_file() or asset.stat().st_size > 32*1024*1024:
-            raise ValueError('unrecognized_cider_transition_host')
-        digest = hashlib.sha256(asset.read_bytes()).hexdigest()
-        if digest != KNOWN_SPA_SHA256:
-            raise ValueError('unrecognized_cider_transition_host')
-        return dict(spa_sha256=digest, pid=root.pid, process_created=root.created)
+        assets = _verified_assets(Path(name.value).parent / 'Resources' / 'spa' / 'assets')
+        return dict(assets, pid=root.pid, process_created=root.created)
     finally:
         kernel.CloseHandle(handle)
 
@@ -132,12 +140,17 @@ class MixingEvidence:
         except Exception as exc:
             with self.lock:
                 self.samples.clear()
-                self.failure = 'mixing_settings:'+str(getattr(exc, 'code', type(exc).__name__))
+                if getattr(exc, 'code', None) == 403:
+                    self.failure = 'requires_audio_scope'
+                elif isinstance(exc, ValueError) and str(exc) == 'mixing_enabled_or_unknown':
+                    self.failure = 'mixing_enabled_or_unknown'
+                else:
+                    self.failure = 'mixing_settings:' + str(getattr(exc, 'code', type(exc).__name__))
 
     def proof(self, received):
         with self.lock:
             samples = list(self.samples)
-        if (not self.host or self.host.get('spa_sha256') != KNOWN_SPA_SHA256 or len(samples) != 2
+        if (not self.host or not _recognized(self.host) or len(samples) != 2
                 or not 0 <= received-samples[-1]['received_perf_s'] <= 1.5
                 or samples[-1]['requested_perf_s']-samples[0]['received_perf_s'] < .25):
             return None
@@ -171,7 +184,7 @@ class MixingEvidence:
                     if probe_status == 403:
                         with self.lock:
                             self.samples.clear()
-                            self.failure = 'mixing_settings:403'
+                            self.failure = 'requires_playback_scope'
                         self.stopped.wait(.5)
                     else:
                         self.stopped.wait(.2)
@@ -284,20 +297,18 @@ def incoming_gapless_start(received,message,identity,start,observation):
 
 def main():
     import argparse
-    parser=argparse.ArgumentParser(description='Request Cider consent for read-only mixing checks. No transport or audio settings are changed.')
-    parser.add_argument('--authorize',action='store_true',required=True)
-    parser.parse_args()
-    print('Approve RoomSync in Cider: Playback controls and Sound settings. RoomSync only reads these settings.',flush=True)
+    parser = argparse.ArgumentParser(description="Request Cider access for RoomSync.")
+    parser.add_argument("--authorize", action="store_true", required=True)
+    parser.add_argument("--library", action="store_true", help="Also request animated cover lookup.")
+    args = parser.parse_args()
+    scopes = "Playback, Audio and Library" if args.library else "Playback and Audio"
+    print(f"Approve {scopes} for RoomSync in Cider. RoomSync only reads these settings.", flush=True)
     try:
-        request=CiderClient()._build_request('/api/v2/auth/request',
-            data=dict(app_name='RoomSync automatic generation',scopes=['playback','audio']),method='POST')
-        with urllib.request.urlopen(request,timeout=120) as response:
-            granted=json.loads(response.read(16384))
-        if not granted.get('data',{}).get('token'):raise ValueError('consent_not_granted')
-        print('Permission approved. Restart Autopilot with --experimental-generation.',flush=True)
+        CiderClient().request_token(audio=True, library=args.library)
     except Exception as exc:
-        print('Authorization did not complete: '+type(exc).__name__+'. Retry when Cider is ready.',flush=True)
+        print(f"Authorization did not complete ({type(exc).__name__}). Retry when Cider is ready.")
         raise SystemExit(1)
+    print("Permission approved. Restart RoomSync.")
 
 
 if __name__=='__main__':

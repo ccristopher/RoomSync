@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import time
 import unittest
+import uuid
 from unittest.mock import patch
 
 from roomsync.ambient import AmbientScene, FALLBACK, PaletteLoader, extract_palette
@@ -410,9 +411,10 @@ class AutopilotTests(unittest.IsolatedAsyncioTestCase):
             worker.cancel(); await asyncio.gather(worker,return_exceptions=True)
 
     async def test_second_autopilot_instance_cannot_claim_fixtures(self):
-        with InstanceLock():
-            with self.assertRaises(RuntimeError):
-                with InstanceLock(): pass
+        test_lock = "Local\\RoomSyncTest" + uuid.uuid4().hex
+        with patch.object(InstanceLock, "name", test_lock), InstanceLock():
+            with self.assertRaises(RuntimeError), InstanceLock():
+                self.fail("A second owner acquired the same fixture lock")
 
 
 if __name__=='__main__': unittest.main()

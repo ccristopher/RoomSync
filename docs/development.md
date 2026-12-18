@@ -127,3 +127,11 @@ pnpm run build
 | `ROOMSYNC_ZENGGE_ADDRESS` | Explicit BLE MAC address for the ZENGGE Sunset Projector |
 | `ROOMSYNC_H6076_IP` | Explicit LAN IP address for Govee H6076 UDP control |
 | `CIDER_API_TOKEN` | Bearer token for Cider playback API (`/api/v2/playback`) |
+
+## Cider transition compatibility
+
+The Windows 4.1.0.11126 player emits a mode, but its event bridge hardcodes crossfade for start and completion, including Automix. Gapless uses a 40 ms blend. The adapter checks both installed assets, two recent effective-off settings reads, and boundary evidence. It never certifies an unmixed recording. A changed or ambiguous asset set disables reinterpretation.
+
+For a new Cider release, check the player and bridge together. Compare natural handoff, skip, cancelled transition, and Automix events with the reported settings before adding any new fingerprint. Retire the adapter when supported builds reliably distinguish those modes. Never update a digest solely to make a build pass.
+
+In the local state response, inspect cider_library for optional artwork access and generation.status.transition_compatibility during capture for handoff readiness. A missing Audio grant or an unknown build does not disable ordinary playback.

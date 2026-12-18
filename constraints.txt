@@ -13,3 +13,4 @@ pillow==13.0.0
 pywebview==6.2.1
 scipy==1.18.1
 soundfile==0.14.0
+PyYAML==6.0.5

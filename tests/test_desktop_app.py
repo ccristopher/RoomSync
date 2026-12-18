@@ -20,7 +20,7 @@ from roomsync.preferences import (
     save_preferences,
     snapshot_autopilot_preferences,
 )
-from roomsync.state_api import StateAPI
+from roomsync.state_api import DEFAULT_STATIC_DIR, StateAPI
 from roomsync.unified import MockUnifiedLight, UnifiedLightingController
 
 
@@ -254,10 +254,16 @@ class DesktopSupervisorTests(unittest.TestCase):
                 snapshot = sup.wait_until_ready(timeout_s=15.0)
                 self.assertTrue(_is_pid_in_tree(proc.pid, snapshot['session']['pid']))
                 self.assertEqual(snapshot['schema_version'], 1)
-                with urllib.request.urlopen(f'http://127.0.0.1:{sup.port}/', timeout=2) as resp:
-                    self.assertEqual(resp.status, 200)
-                    html = resp.read().decode('utf-8')
-                    self.assertIn('RoomSync', html)
+                url = f'http://127.0.0.1:{sup.port}/'
+                # Python-only CI runs the supervisor before the separate Vite build.
+                if (DEFAULT_STATIC_DIR / 'index.html').is_file():
+                    with urllib.request.urlopen(url, timeout=2) as resp:
+                        self.assertEqual(resp.status, 200)
+                        self.assertIn('RoomSync', resp.read().decode('utf-8'))
+                else:
+                    with self.assertRaises(urllib.error.HTTPError) as missing:
+                        urllib.request.urlopen(url, timeout=2)
+                    self.assertEqual(missing.exception.code, 404)
             finally:
                 rc = sup.stop(timeout_s=8.0)
             self.assertEqual(rc, 0)

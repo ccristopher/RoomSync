@@ -193,10 +193,7 @@ class MetadataMonitor:
                     consecutive_timeouts += 1
                     # Auto-refresh Cider API token if Cider created/updated one after launch.
                     if getattr(exc, 'code', None) == 403:
-                        from roomsync.cider import _find_token_in_cider_config
-                        refreshed = _find_token_in_cider_config()
-                        if refreshed and refreshed.strip() != getattr(self.client, '_token', None):
-                            self.client.set_token(refreshed)
+                        self.client.refresh_grants()
                     item = Observation(started, time.perf_counter(), None, error=err_name)
                     try:
                         self.items.put_nowait(item)

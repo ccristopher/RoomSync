@@ -96,7 +96,19 @@ $env:ROOMSYNC_ZENGGE_ADDRESS = "AA:BB:CC:DD:EE:03"
 $env:ROOMSYNC_H6076_IP = "192.0.2.10"
 ```
 
-If Cider requires an API token, create a `playback`-scoped token in **Cider → Settings → Connectivity → Manage External Application Access** and set:
+In **Cider → Settings → Connectivity**, grant an application named **RoomSync** the permissions you need, then restart RoomSync. On Windows, RoomSync can discover its own grants in Cider's local configuration.
+
+| Permission | Used for |
+| --- | --- |
+| Playback | Current track, clock, and events |
+| Playback + Audio | Checking that Automix and Crossfade are off before interpreting ambiguous handoffs |
+| Library (optional) | Animated cover lookup. Static covers work without it. |
+
+Cider 4.1.0.11126 reports gapless and Automix handoffs as crossfades. For automatic generation, turn off Automix, Crossfade, and crossfade on skip. RoomSync accepts ambiguous events only on verified builds with recent settings checks. Unknown builds can still play shows but may reject new recordings at track changes.
+
+To request Playback and Audio in Cider, run `.\.venv\Scripts\python.exe -m roomsync.cider_transition_compat --authorize`. Append `--library` to include animated covers. Review the permission dialog in Cider and restart RoomSync after approving.
+
+An explicit environment token overrides discovery. Include the scopes needed above, or use CIDER_AUDIO_TOKEN for a separate Playback + Audio grant. Keep credentials out of Git. Example for the current PowerShell session
 
 ```powershell
 $env:CIDER_API_TOKEN = "<your_token>"

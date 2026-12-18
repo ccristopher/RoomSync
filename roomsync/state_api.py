@@ -130,7 +130,9 @@ def collect(owner, session, revision, preview_cache=None, *, dev_virtual_lights=
                 outcome = generation[key]
                 generation[key] = dict(identity=outcome.get('identity'), reason=outcome.get('reason'),
                                        published=bool(outcome.get('published_path')))
+    library = getattr(getattr(owner, 'client', None), 'library_status', None)
     return dict(schema_version=1,
+        cider_library=library if isinstance(library, str) else None,
         session=dict(id=session, pid=os.getpid(), revision=revision,
                      observed_monotonic_s=now, observed_unix_s=time.time(), epoch=owner.epoch,
                      shutdown=owner.closed),
