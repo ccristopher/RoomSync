@@ -138,7 +138,7 @@ struct Hit {
   vec3  n;
   int   mat;     // 1=drywall, 2=ceiling, 3=desk, 4=matte_black, 5=h6076_tube,
                  // 6=screen_left, 7=screen_center, 8=screen_right,
-                 // 9=gamepad, 10=keyboard, 11=glass_bottle, 12=green_fig, 13=zengge_lens
+                 // 10=keyboard, 13=zengge_lens, 14=mouse, 15=desk_mat
   vec2  uv;
   vec3  extra;
 };
@@ -246,6 +246,101 @@ void hitSphere(vec3 ro, vec3 rd, vec3 center, float rad, int mat, inout Hit best
   }
 }
 
+// World offset of a point expressed in a yawed box's local frame (matches hitBox rotation)
+vec3 yawOff(vec3 c, float yaw, vec3 l) {
+  float cs = cos(yaw), sn = sin(yaw);
+  return c + vec3(cs * l.x - sn * l.z, l.y, sn * l.x + cs * l.z);
+}
+
+// Rounded / beveled box. Corners are rounded in the XY plane (monitors) or XZ plane
+// (desk mat, keyboard) and the large face gets a soft bevel normal for rim highlights.
+void hitRBox(vec3 ro, vec3 rd, vec3 center, vec3 halfSize, float yaw, float rad, bool onXZ, int mat, inout Hit best) {
+  float c = cos(yaw), s = sin(yaw);
+  vec3 d = ro - center;
+  vec3 lro = vec3( c * d.x + s * d.z, d.y, -s * d.x + c * d.z);
+  vec3 lrd = vec3( c * rd.x + s * rd.z, rd.y, -s * rd.x + c * rd.z);
+
+  vec3 inv = 1.0 / (lrd + vec3(1e-7) * sign(lrd + 1e-9));
+  vec3 t0 = (-halfSize - lro) * inv;
+  vec3 t1 = ( halfSize - lro) * inv;
+  vec3 tmin = min(t0, t1);
+  vec3 tmax = max(t0, t1);
+  float tNear = max(max(tmin.x, tmin.y), tmin.z);
+  float tFar  = min(min(tmax.x, tmax.y), tmax.z);
+
+  if (tNear > 0.002 && tNear < tFar && tNear < best.t) {
+    vec3 p = lro + lrd * tNear;
+    vec3 q = abs(p) - halfSize;
+    vec3 ln = vec3(0.0);
+    if (q.x > q.y && q.x > q.z) ln = vec3(sign(p.x), 0.0, 0.0);
+    else if (q.y > q.z)         ln = vec3(0.0, sign(p.y), 0.0);
+    else                        ln = vec3(0.0, 0.0, sign(p.z));
+
+    vec2 a  = onXZ ? p.xz : p.xy;
+    vec2 ha = onXZ ? halfSize.xz : halfSize.xy;
+    vec2 qq = abs(a) - ha + rad;
+    float sdf = length(max(qq, 0.0)) + min(max(qq.x, qq.y), 0.0) - rad;
+    if (sdf > 0.0006) return;
+
+    vec3 lnShade = ln;
+    bool onFace = onXZ ? (abs(ln.y) > 0.5) : (abs(ln.z) > 0.5);
+    if (onFace) {
+      float bw = max(rad * 0.85, 0.001);
+      float tb = clamp(1.0 + sdf / bw, 0.0, 1.0);
+      vec2 g = (qq.x > 0.0 && qq.y > 0.0) ? normalize(qq) : ((qq.x > qq.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+      g *= vec2(a.x >= 0.0 ? 1.0 : -1.0, a.y >= 0.0 ? 1.0 : -1.0);
+      vec3 gl3 = onXZ ? vec3(g.x, 0.0, g.y) : vec3(g.x, g.y, 0.0);
+      lnShade = normalize(ln + gl3 * tb * tb * 1.25);
+    }
+
+    vec3 wn = vec3(c * lnShade.x - s * lnShade.z, lnShade.y, s * lnShade.x + c * lnShade.z);
+    best.t = tNear;
+    best.n = wn;
+    best.mat = mat;
+    if (abs(ln.z) > 0.5) {
+      best.uv = (p.xy / halfSize.xy) * 0.5 + 0.5;
+      best.extra = vec3(ln.z, p.x, p.y);
+    } else if (abs(ln.y) > 0.5) {
+      best.uv = (p.xz / halfSize.xz) * 0.5 + 0.5;
+      best.extra = vec3(0.0, p.x, p.z);
+    } else {
+      best.uv = (p.zy / halfSize.zy) * 0.5 + 0.5;
+      best.extra = vec3(0.0);
+    }
+  }
+}
+
+// Yawed ellipsoid (smooth sculpted shapes such as the mouse shell)
+void hitEllipsoid(vec3 ro, vec3 rd, vec3 center, vec3 radii, float yaw, int mat, inout Hit best) {
+  float c = cos(yaw), s = sin(yaw);
+  vec3 d = ro - center;
+  vec3 lro = vec3( c * d.x + s * d.z, d.y, -s * d.x + c * d.z) / radii;
+  vec3 lrd = vec3( c * rd.x + s * rd.z, rd.y, -s * rd.x + c * rd.z) / radii;
+  float a = dot(lrd, lrd);
+  float b = dot(lro, lrd);
+  float cc = dot(lro, lro) - 1.0;
+  float disc = b * b - a * cc;
+  if (disc < 0.0) return;
+  float t = (-b - sqrt(disc)) / a;
+  if (t > 0.002 && t < best.t) {
+    vec3 lp = lro + lrd * t;
+    vec3 ln = normalize(lp / radii);
+    best.t = t;
+    best.n = vec3(c * ln.x - s * ln.z, ln.y, s * ln.x + c * ln.z);
+    best.mat = mat;
+    best.uv = lp.xz * 0.5 + 0.5;
+    best.extra = lp;
+  }
+}
+
+// Horizontal beam between two points at (roughly) the same height
+void hitBeam(vec3 ro, vec3 rd, vec3 a, vec3 b, vec2 hs, int mat, inout Hit best) {
+  vec2 dxz = b.xz - a.xz;
+  float len = length(dxz);
+  float yaw = atan(dxz.y, dxz.x);
+  hitBox(ro, rd, (a + b) * 0.5, vec3(len * 0.5 + hs.x, hs.y, hs.x), yaw, mat, best);
+}
+
 // ---------------------------------------------------------------------------
 // Complete Bedroom Scene Geometry (Calibrated to IMG_3725.MOV)
 // ---------------------------------------------------------------------------
@@ -264,58 +359,56 @@ Hit traceScene(vec3 ro, vec3 rd) {
   hitPlane(ro, rd, vec3(0.0, Y_CEIL, 0.0),  vec3( 0.0, -1.0,  0.0), 2, h, vec3(X_LEFT, Y_CEIL, Z_BACK), vec3(X_RIGHT, Y_CEIL, 1.40));
   hitPlane(ro, rd, vec3(0.0, Y_DESK, 0.0),  vec3( 0.0,  1.0,  0.0), 3, h, vec3(X_LEFT, Y_DESK, Z_BACK), vec3(X_RIGHT, Y_DESK, 0.55));
 
-  // 2. Govee H6076 Floor Lamp (left vertical wand with sleek black rear spine)
-  hitCylinderY(ro, rd, H6076_BASE, H6076_H, 0.0155, 5, h);
-  // Subtle black outer sleeve behind left side of lamp wand
-  hitBox(ro, rd, H6076_BASE + vec3(-0.012, H6076_H * 0.5, -0.008), vec3(0.009, H6076_H * 0.5, 0.014), 0.25, 4, h);
+  // 2. Govee H6076 Floor Lamp: grounded base disc -> collar -> frosted wand -> capped top
+  hitCylinderY(ro, rd, H6076_BASE, 0.010, 0.052, 4, h);
+  hitCylinderY(ro, rd, H6076_BASE + vec3(0.0, 0.010, 0.0), 0.034, 0.0215, 4, h);
+  hitCylinderY(ro, rd, H6076_BASE + vec3(0.0, 0.040, 0.0), H6076_H - 0.040, 0.0155, 5, h);
+  // Slim charcoal rear spine peeking out behind the wand
+  hitCylinderY(ro, rd, H6076_BASE + vec3(-0.010, 0.040, -0.010), H6076_H - 0.040, 0.0110, 4, h);
+  hitSphere(ro, rd, H6076_BASE + vec3(0.0, H6076_H, 0.0), 0.0160, 4, h);
 
-  // 3. Left Portrait Monitor (24" AOC vertical, aligned flush with center monitor)
-  hitBox(ro, rd, vec3(-0.610, 0.435, -0.398), vec3(0.168, 0.305, 0.014), -0.22, 6, h);
-  hitBox(ro, rd, vec3(-0.635, 0.13, -0.460), vec3(0.022, 0.13, 0.018), -0.22, 4, h);
+  // 3. Left Portrait Monitor (rounded bezel) + grounded pedestal stand
+  vec3 lmC = vec3(-0.610, 0.435, -0.398);
+  hitRBox(ro, rd, lmC, vec3(0.168, 0.305, 0.014), -0.22, 0.014, false, 6, h);
+  vec3 lmPost = yawOff(lmC, -0.22, vec3(0.0, 0.0, -0.0285));
+  hitBox(ro, rd, vec3(lmPost.x, 0.20, lmPost.z), vec3(0.020, 0.20, 0.015), -0.22, 4, h);
+  vec3 lmPlate = yawOff(lmC, -0.22, vec3(0.0, 0.0, -0.0185));
+  hitRBox(ro, rd, vec3(lmPlate.x, 0.36, lmPlate.z), vec3(0.055, 0.050, 0.006), -0.22, 0.008, false, 4, h);
+  vec3 lmFoot = yawOff(lmC, -0.22, vec3(0.0, 0.0, -0.020));
+  hitCylinderY(ro, rd, vec3(lmFoot.x, 0.0, lmFoot.z), 0.010, 0.088, 4, h);
 
-  // 4. Center Main Monitor (27" AOC horizontal + forward-splaying V-shaped metallic legs)
-  hitBox(ro, rd, vec3(-0.12, 0.365, -0.435), vec3(0.322, 0.192, 0.015), 0.0, 7, h);
-  hitBox(ro, rd, vec3(-0.12, 0.145, -0.48), vec3(0.024, 0.145, 0.016), 0.0, 4, h);
-  hitBox(ro, rd, vec3(-0.205, 0.007, -0.350), vec3(0.014, 0.007, 0.155),  0.58, 4, h);
-  hitBox(ro, rd, vec3(-0.035, 0.007, -0.350), vec3(0.014, 0.007, 0.155), -0.58, 4, h);
+  // 4. Center Main Monitor + pedestal stand
+  vec3 cmC = vec3(-0.12, 0.365, -0.435);
+  hitRBox(ro, rd, cmC, vec3(0.322, 0.192, 0.015), 0.0, 0.014, false, 7, h);
+  hitBox(ro, rd, vec3(-0.12, 0.185, cmC.z - 0.0295), vec3(0.022, 0.185, 0.015), 0.0, 4, h);
+  hitRBox(ro, rd, vec3(-0.12, 0.340, cmC.z - 0.0205), vec3(0.060, 0.052, 0.006), 0.0, 0.008, false, 4, h);
+  hitCylinderY(ro, rd, vec3(-0.12, 0.0, cmC.z - 0.020), 0.010, 0.105, 4, h);
 
-  // 5. Right Horizontal Monitor (27" yawed inward + black gas-spring arm visible in 032s)
-  hitBox(ro, rd, vec3(0.49, 0.372, -0.35), vec3(0.312, 0.192, 0.015), 0.24, 8, h);
-  hitBox(ro, rd, vec3(0.28, 0.24, -0.55), vec3(0.022, 0.24, 0.022), 0.15, 4, h);
-  hitBox(ro, rd, vec3(0.36, 0.44, -0.47), vec3(0.11, 0.020, 0.020), -0.40, 4, h);
+  // 5. Right Monitor + articulated arm (clamp base -> pole -> elbow -> arm -> VESA plate)
+  vec3 rmC = vec3(0.49, 0.372, -0.35);
+  hitRBox(ro, rd, rmC, vec3(0.312, 0.192, 0.015), 0.24, 0.014, false, 8, h);
+  vec3 rmPlate = yawOff(rmC, 0.24, vec3(0.0, 0.0, -0.0205));
+  hitRBox(ro, rd, rmPlate, vec3(0.055, 0.050, 0.006), 0.24, 0.008, false, 4, h);
+  vec3 rmJoint = yawOff(rmC, 0.24, vec3(0.0, 0.0, -0.030));
+  vec3 rmPole = vec3(0.40, 0.0, -0.63);
+  float armY = rmPlate.y - 0.034;
+  hitCylinderY(ro, rd, rmPole, 0.010, 0.058, 4, h);
+  hitCylinderY(ro, rd, rmPole, armY, 0.016, 4, h);
+  hitSphere(ro, rd, vec3(rmPole.x, armY, rmPole.z), 0.024, 4, h);
+  hitBeam(ro, rd, vec3(rmPole.x, armY, rmPole.z), vec3(rmJoint.x, armY, rmJoint.z), vec2(0.016, 0.014), 4, h);
+  hitSphere(ro, rd, vec3(rmJoint.x, armY, rmJoint.z), 0.020, 4, h);
 
   // 6. ZENGGE Sunset Projector head + glowing crystal lens (behind monitor gap!)
   hitSphere(ro, rd, ZENGGE_POS - ZENGGE_DIR * 0.014, 0.028, 4, h);
   hitSphere(ro, rd, ZENGGE_POS + ZENGGE_DIR * 0.008, 0.022, 13, h);
 
-  // 7. Desk Props
-  // Matte-black cloth desk mat / mousepad under keyboard & mouse
-  hitBox(ro, rd, vec3(-0.04, 0.0018, 0.068), vec3(0.32, 0.0018, 0.135), 0.0, 15, h);
+  // 7. Minimal desk setup: rounded desk mat, sleek 75% keyboard, sculpted mouse
+  hitRBox(ro, rd, vec3(-0.04, 0.0018, 0.068), vec3(0.32, 0.0018, 0.135), 0.0, 0.026, true, 15, h);
+  hitRBox(ro, rd, vec3(-0.15, 0.0155, 0.065), vec3(0.155, 0.0115, 0.058), -0.04, 0.012, true, 10, h);
+  hitEllipsoid(ro, rd, vec3(0.125, 0.0036, 0.068), vec3(0.027, 0.0155, 0.046), 0.08, 14, h);
 
-  // Lavender 8BitDo Gamepad centered beneath center AOC monitor (sleeker silhouette)
-  hitBox(ro, rd, vec3(-0.12, 0.014, -0.155), vec3(0.064, 0.011, 0.036), 0.04, 9, h);
-  hitBox(ro, rd, vec3(-0.172, 0.012, -0.134), vec3(0.016, 0.010, 0.020), 0.22, 9, h);
-  hitBox(ro, rd, vec3(-0.068, 0.012, -0.137), vec3(0.016, 0.010, 0.020), -0.14, 9, h);
-  hitCylinderY(ro, rd, vec3(-0.146, 0.025, -0.152), 0.005, 0.008, 4, h);
-  hitCylinderY(ro, rd, vec3(-0.094, 0.025, -0.154), 0.005, 0.008, 4, h);
-
-  // Compact 75% mechanical keyboard in foreground (beige + yellow Esc + sage spacebar)
-  hitBox(ro, rd, vec3(-0.15, 0.015, 0.065), vec3(0.155, 0.011, 0.058), -0.04, 10, h);
-
-  // Matte-white wireless mouse to the right of the keyboard (on the black mousepad)
-  hitBox(ro, rd, vec3(0.125, 0.011, 0.068), vec3(0.028, 0.008, 0.048), 0.08, 14, h);
-  hitBox(ro, rd, vec3(0.126, 0.019, 0.075), vec3(0.023, 0.005, 0.032), 0.08, 14, h);
-  hitBox(ro, rd, vec3(0.123, 0.021, 0.042), vec3(0.0035, 0.0035, 0.009), 0.08, 4, h);
-
-  // Sleek amber glass bottle between center & right monitors (clean geometric silhouette)
-  hitBox(ro, rd, vec3(0.185, 0.020, -0.255), vec3(0.038, 0.018, 0.018), -0.22, 11, h);
-  hitBox(ro, rd, vec3(0.228, 0.020, -0.245), vec3(0.011, 0.009, 0.009), -0.22, 11, h);
-  hitBox(ro, rd, vec3(0.240, 0.020, -0.242), vec3(0.004, 0.008, 0.008), -0.22, 4, h);
-
-  // Clean mini geometric desk figurine under left side of center monitor
-  hitBox(ro, rd, vec3(-0.39, 0.014, -0.33), vec3(0.013, 0.014, 0.013), 0.25, 12, h);
-  hitBox(ro, rd, vec3(-0.39, 0.033, -0.33), vec3(0.010, 0.009, 0.010), 0.25, 12, h);
-  hitBox(ro, rd, vec3(-0.425, 0.010, -0.34), vec3(0.011, 0.010, 0.011), -0.15, 4, h);
+  // 8. Desk slab under the satin top (gives a front edge to chamfer)
+  hitBox(ro, rd, vec3(-0.02, -0.0185, -0.075), vec3(0.98, 0.018, 0.625), 0.0, 3, h);
 
   return h;
 }
@@ -531,17 +624,25 @@ vec3 evaluateBedroomLighting(vec3 P, vec3 N, vec3 V, vec3 albedo, float roughnes
     ao *= smoothstep(0.0, 0.14, P.y - Y_DESK) * 0.28 + 0.72;
     ao *= smoothstep(0.0, 0.16, Y_CEIL - P.y) * 0.18 + 0.82;
   } else if (matId == 3) {
-    // Soft contact shadows under gamepad, keyboard, mousepad, AOC V-legs, and glass bottle
-    float dPad  = length((P.xz - vec2(-0.12, -0.155)) / vec2(0.095, 0.058));
-    float dKb   = length((P.xz - vec2(-0.15,  0.065)) / vec2(0.185, 0.080));
-    float dBot  = length((P.xz - vec2( 0.19, -0.252)) / vec2(0.068, 0.036));
-    float dLegL = length((P.xz - vec2(-0.205, -0.350)) / vec2(0.065, 0.165));
-    float dLegR = length((P.xz - vec2(-0.035, -0.350)) / vec2(0.065, 0.165));
-    ao *= mix(0.32, 1.0, smoothstep(0.72, 1.35, dPad));
-    ao *= mix(0.30, 1.0, smoothstep(0.78, 1.28, dKb));
-    ao *= mix(0.42, 1.0, smoothstep(0.70, 1.35, dBot));
-    ao *= mix(0.55, 1.0, smoothstep(0.65, 1.30, dLegL));
-    ao *= mix(0.55, 1.0, smoothstep(0.65, 1.30, dLegR));
+    // Soft contact shadows under desk mat, keyboard, mouse, monitor feet, arm clamp and lamp base
+    float dMat  = length((P.xz - vec2(-0.04, 0.068)) / vec2(0.345, 0.158));
+    float dKb   = length((P.xz - vec2(-0.15, 0.065)) / vec2(0.185, 0.080));
+    float dMouse= length((P.xz - vec2( 0.125, 0.068)) / vec2(0.046, 0.066));
+    float dFootC= length((P.xz - vec2(-0.12, -0.455)) / vec2(0.150, 0.130));
+    float dFootL= length((P.xz - vec2(-0.6144, -0.4175)) / vec2(0.125, 0.125));
+    float dClamp= length((P.xz - vec2(0.40, -0.63)) / vec2(0.085, 0.085));
+    float dLamp = length((P.xz - H6076_BASE.xz) / vec2(0.085, 0.085));
+    ao *= mix(0.62, 1.0, smoothstep(0.88, 1.30, dMat));
+    ao *= mix(0.62, 1.0, smoothstep(0.80, 1.25, dKb));
+    ao *= mix(0.55, 1.0, smoothstep(0.70, 1.35, dMouse));
+    ao *= mix(0.50, 1.0, smoothstep(0.62, 1.25, dFootC));
+    ao *= mix(0.50, 1.0, smoothstep(0.62, 1.25, dFootL));
+    ao *= mix(0.50, 1.0, smoothstep(0.60, 1.25, dClamp));
+    ao *= mix(0.45, 1.0, smoothstep(0.55, 1.20, dLamp));
+    // Gentle depth separation from the alcove walls
+    ao *= mix(0.74, 1.0, smoothstep(0.0, 0.12, P.z - Z_BACK));
+    ao *= mix(0.80, 1.0, smoothstep(0.0, 0.10, P.x - X_LEFT));
+    ao *= mix(0.80, 1.0, smoothstep(0.0, 0.10, X_RIGHT - P.x));
   }
 
   // Secondary indirect room bounce (sampled across multi-segment fixtures for true radiosity)
@@ -563,41 +664,95 @@ vec3 evaluateBedroomLighting(vec3 P, vec3 N, vec3 V, vec3 albedo, float roughnes
 // ---------------------------------------------------------------------------
 // Authentic Monitor Screen Renderers (Matching IMG_3725.MOV Screens!)
 // ---------------------------------------------------------------------------
+float sdRBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float sdCapsuleH(vec2 p, float x0, float x1, float cy, float r) {
+  vec2 q = p - vec2(clamp(p.x, x0, x1), cy);
+  return length(q) - r;
+}
+
+float aaMask(float d) {
+  return 1.0 - smoothstep(-0.0007, 0.0007, d);
+}
+
 vec3 renderLeftPortraitScreen(vec2 uv) {
   // Matte bezel border
   if (uv.x < 0.03 || uv.x > 0.97 || uv.y < 0.025 || uv.y > 0.975) return vec3(-1.0);
   vec2 p = (uv - vec2(0.03, 0.025)) / vec2(0.94, 0.95);
-  vec3 bg = vec3(0.045, 0.052, 0.072);
-  // Left sidebar rail
-  if (p.x < 0.11) bg = vec3(0.032, 0.037, 0.052);
-  // Windows taskbar at very bottom
-  if (p.y < 0.035) bg = vec3(0.025, 0.030, 0.044);
-  // Crisp simulated code/chat lines
-  float row = floor(p.y * 34.0);
-  float rowFrac = fract(p.y * 34.0);
-  float lineMask = step(0.35, rowFrac) * step(rowFrac, 0.62);
-  float lineLen = 0.22 + 0.55 * hash12(vec2(row, 3.1));
-  if (p.x > 0.16 && p.x < 0.16 + lineLen && p.y > 0.12 && p.y < 0.90) {
-    float keep = step(0.32, hash12(vec2(row, 9.7)));
-    vec3 textCol = mix(vec3(0.24, 0.28, 0.36), vec3(0.38, 0.48, 0.64), hash12(vec2(row, 1.4)));
-    bg = mix(bg, textCol, lineMask * keep * 0.65);
+  vec2 m = p * vec2(0.316, 0.58); // screen-space in meters
+  vec3 bg = mix(vec3(0.034, 0.040, 0.058), vec3(0.056, 0.064, 0.090), p.y);
+
+  // Left sidebar rail with soft icon dots
+  bg = mix(bg, vec3(0.026, 0.030, 0.044), aaMask(m.x - 0.034));
+  for (int k = 0; k < 4; k++) {
+    float d = length(m - vec2(0.017, 0.525 - float(k) * 0.042)) - 0.0065;
+    bg = mix(bg, vec3(0.20, 0.25, 0.36), aaMask(d) * (k == 0 ? 0.85 : 0.45));
   }
-  // Subtle accent prompt box near bottom
-  if (p.x > 0.15 && p.x < 0.92 && p.y > 0.06 && p.y < 0.11) {
-    bg = vec3(0.075, 0.085, 0.112);
+
+  // Header pill
+  bg = mix(bg, vec3(0.085, 0.095, 0.130), aaMask(sdRBox(m - vec2(0.19, 0.552), vec2(0.115, 0.008), 0.008)));
+
+  // Clean capsule "code" bars (rounded caps, calm contrast)
+  float rowF = (m.y - 0.098) / 0.0215;
+  float row = floor(rowF);
+  if (row >= 0.0 && row < 20.0 && m.x > 0.050) {
+    float cy = 0.098 + (row + 0.5) * 0.0215;
+    float h1 = hash12(vec2(row, 3.1));
+    float h2 = hash12(vec2(row, 5.3));
+    float h3 = hash12(vec2(row, 1.4));
+    float keep = step(0.16, hash12(vec2(row, 9.7)));
+    float x0 = 0.058 + floor(h2 * 3.0) * 0.018;
+    float len = 0.040 + 0.110 * h1;
+    float dA = sdCapsuleH(m, x0, x0 + 0.032, cy, 0.0030);
+    float dB = sdCapsuleH(m, x0 + 0.042, x0 + 0.042 + len, cy, 0.0030);
+    vec3 accent = mix(vec3(0.30, 0.42, 0.66), vec3(0.42, 0.34, 0.62), h3);
+    vec3 muted  = vec3(0.19, 0.23, 0.31);
+    bg = mix(bg, accent, aaMask(dA) * keep * 0.70);
+    bg = mix(bg, muted,  aaMask(dB) * keep * 0.85);
   }
+
+  // Rounded prompt box with hairline border and send dot
+  float dp = sdRBox(m - vec2(0.19, 0.056), vec2(0.122, 0.014), 0.010);
+  bg = mix(bg, vec3(0.074, 0.084, 0.114), aaMask(dp));
+  bg = mix(bg, vec3(0.15, 0.17, 0.23), aaMask(abs(dp) - 0.0005) * 0.8);
+  bg = mix(bg, vec3(0.36, 0.48, 0.74), aaMask(length(m - vec2(0.292, 0.056)) - 0.0055) * 0.8);
+
+  // Taskbar
+  bg = mix(bg, vec3(0.020, 0.024, 0.036), aaMask(m.y - 0.018));
   return bg * (0.55 + 0.45 * uMonitorDim);
+}
+
+// Minimal abstract cover used when no live artwork is bound (browser demo)
+vec3 coverArtFallback(vec2 a) {
+  vec3 cA = mix(vec3(0.96, 0.80, 0.62), clamp(uAccentA * 0.75 + 0.20, 0.0, 1.0), 0.50);
+  vec3 cB = mix(vec3(0.34, 0.28, 0.48), clamp(uAccentB * 0.75 + 0.15, 0.0, 1.0), 0.50);
+  vec3 col = mix(cB, cA, smoothstep(0.0, 1.0, a.y * 0.85 + a.x * 0.25));
+  float ds = length(a - vec2(0.64, 0.62)) - 0.19;
+  col = mix(col, mix(vec3(1.0, 0.94, 0.82), cA, 0.22), smoothstep(0.012, -0.012, ds) * 0.95);
+  float w1 = 0.34 + 0.05 * sin(a.x * 5.5 + 0.8);
+  col = mix(col, cB * 0.62, smoothstep(0.010, -0.010, a.y - w1));
+  float w2 = 0.19 + 0.04 * sin(a.x * 6.5 + 2.4);
+  col = mix(col, cB * 0.36, smoothstep(0.010, -0.010, a.y - w2));
+  return col;
 }
 
 vec3 renderCenterCiderScreen(vec2 uv) {
   if (uv.x < 0.018 || uv.x > 0.982 || uv.y < 0.038 || uv.y > 0.968) return vec3(-1.0);
   vec2 p = (uv - vec2(0.018, 0.038)) / vec2(0.964, 0.93);
+  vec2 m = p * vec2(0.62, 0.357);   // screen-space in meters
+  vec2 cc = vec2(0.165, 0.1785);    // album card center
 
-  // Soft blurred Apple Music / Cider ambient album background reacting subtly to song colors
-  vec3 warmCream = mix(vec3(0.66, 0.64, 0.60), uAccentA * 0.72 + 0.28, 0.32);
-  vec3 auraGlow  = mix(vec3(0.76, 0.42, 0.26), uAccentB * 0.78 + 0.22, 0.45);
-  float swirl = sin(p.x * 3.8 + uTime * 0.22) * cos(p.y * 3.2 - uTime * 0.18);
-  vec3 bg = mix(warmCream, auraGlow, smoothstep(-0.6, 0.8, swirl + (p.x - 0.5) * 0.7));
+  // Soft blurred Apple Music / Cider ambient backdrop reacting to song colors
+  vec3 cA = mix(vec3(0.96, 0.80, 0.62), clamp(uAccentA * 0.75 + 0.20, 0.0, 1.0), 0.50);
+  vec3 cB = mix(vec3(0.34, 0.28, 0.48), clamp(uAccentB * 0.75 + 0.15, 0.0, 1.0), 0.50);
+  float swirl = sin(p.x * 3.2 + uTime * 0.20) * cos(p.y * 2.8 - uTime * 0.16);
+  float g = smoothstep(-0.7, 0.8, swirl * 0.6 + (p.x - 0.5) * 0.9 + (p.y - 0.5) * 0.3);
+  vec3 bg = mix(cB * 0.78, cA * 0.88, g);
+  vec2 vq = p - 0.5;
+  bg *= 1.0 - 0.55 * dot(vq, vq);
   if (uHasArtwork > 0.5) {
     // Authentic Cider dynamic blurred album-art backdrop!
     vec2 buv = vec2(p.x, 1.0 - p.y);
@@ -609,91 +764,166 @@ vec3 renderCenterCiderScreen(vec2 uv) {
     bg = mix(blurArt * 0.55 + vec3(0.05), bg, 0.22);
   }
 
-  // Left half: crisp square album art (live Cider artwork when playing, collage fallback otherwise!)
-  if (p.x > 0.03 && p.x < 0.48 && p.y > 0.08 && p.y < 0.92) {
-    vec2 ap = (p - vec2(0.03, 0.08)) / vec2(0.45, 0.84);
+  // Rounded album card with soft drop shadow
+  float shadowD = sdRBox(m - cc + vec2(0.0, 0.012), vec2(0.14), 0.016);
+  bg *= 1.0 - 0.38 * exp(-max(shadowD, 0.0) * 55.0);
+  float sdCard = sdRBox(m - cc, vec2(0.14), 0.016);
+  float cardMask = aaMask(sdCard);
+  if (cardMask > 0.0) {
+    vec2 ap = (m - cc) / 0.28 + 0.5;
+    vec3 cardCol;
     if (uHasArtwork > 0.5) {
       vec3 artCol = texture(uArtworkTex, vec2(ap.x, 1.0 - ap.y)).rgb;
-      bg = pow(artCol, vec3(2.05)) * 0.96;
+      cardCol = pow(artCol, vec3(2.05)) * 0.96;
     } else {
-      vec3 paper = vec3(0.76, 0.75, 0.72) - 0.06 * vnoise(ap * 18.0);
-      // Layered collage patches
-      if (ap.x > 0.18 && ap.x < 0.44 && ap.y > 0.42 && ap.y < 0.80) paper = vec3(0.70, 0.64, 0.56);
-      if (ap.x > 0.42 && ap.x < 0.72 && ap.y > 0.56 && ap.y < 0.88) paper = mix(vec3(0.42, 0.62, 0.64), uAccentA * 0.6 + 0.3, 0.25);
-      if (ap.x > 0.48 && ap.x < 0.78 && ap.y > 0.14 && ap.y < 0.50) paper = vec3(0.68, 0.56, 0.42);
-      if (ap.x > 0.08 && ap.x < 0.32 && ap.y > 0.18 && ap.y < 0.52) paper = vec3(0.32, 0.40, 0.40);
-      bg = paper;
+      cardCol = coverArtFallback(ap);
     }
+    bg = mix(bg, cardCol, cardMask);
   }
 
-  // Right half: soft luminous Cider synchronized lyrics bars
-  if (p.x > 0.53 && p.x < 0.92) {
-    for (int k = 0; k < 5; k++) {
-      float cy = 0.25 + float(k) * 0.125;
-      float w = 0.16 + 0.18 * hash12(vec2(float(k), 4.2));
-      float activeLine = (k == 2) ? 1.0 : 0.35;
-      if (abs(p.y - cy) < 0.016 && p.x < 0.53 + w) {
-        bg = mix(bg, vec3(1.0), activeLine * 0.85);
-      }
-    }
+  // Title / artist pills
+  bg = mix(bg, vec3(1.0), aaMask(sdCapsuleH(m, 0.345, 0.495, 0.318, 0.0070)) * 0.92);
+  bg = mix(bg, vec3(1.0), aaMask(sdCapsuleH(m, 0.345, 0.435, 0.296, 0.0045)) * 0.50);
+
+  // Synchronized lyrics pills (active line brightest, neighbors fade)
+  for (int k = 0; k < 5; k++) {
+    float cy = 0.150 + float(2 - k) * 0.042;
+    float w = 0.12 + 0.12 * hash12(vec2(float(k), 4.2));
+    float act = (k == 2) ? 1.0 : 0.0;
+    float hh = mix(0.0062, 0.0085, act);
+    float alpha = (k == 2) ? 0.95 : (0.34 - 0.07 * abs(float(k) - 2.0));
+    bg = mix(bg, vec3(1.0), aaMask(sdCapsuleH(m, 0.345, 0.345 + w, cy, hh)) * alpha);
   }
+
+  // Slim playback progress capsule
+  bg = mix(bg, vec3(1.0), aaMask(sdCapsuleH(m, 0.345, 0.575, 0.034, 0.0028)) * 0.22);
+  bg = mix(bg, vec3(1.0), aaMask(sdCapsuleH(m, 0.345, 0.345 + 0.230 * clamp(uPlayProgress, 0.0, 1.0), 0.034, 0.0028)) * 0.85);
   return bg * (0.42 + 0.40 * uMonitorDim);
+}
+
+vec3 fixtureCard(vec2 wm, float cx, vec3 col, float bri, vec3 bg) {
+  vec3 fc = clamp(col * bri, 0.0, 1.0);
+  float d = sdRBox(wm - vec2(cx, 0.034), vec2(0.063, 0.022), 0.007);
+  bg = mix(bg, mix(vec3(0.066, 0.071, 0.094), fc, 0.20), aaMask(d));
+  bg = mix(bg, vec3(0.16, 0.175, 0.225), aaMask(abs(d) - 0.0005) * 0.8);
+  bg = mix(bg, mix(fc, vec3(1.0), 0.15), aaMask(length(wm - vec2(cx - 0.046, 0.034)) - 0.0075));
+  bg = mix(bg, vec3(0.62, 0.65, 0.74), aaMask(sdCapsuleH(wm, cx - 0.030, cx + 0.040, 0.041, 0.0026)) * 0.85);
+  bg = mix(bg, vec3(0.28, 0.30, 0.38), aaMask(sdCapsuleH(wm, cx - 0.030, cx + 0.022, 0.029, 0.0022)) * 0.85);
+  return bg;
 }
 
 vec3 renderRightRoomSyncScreen(vec2 uv) {
   if (uv.x < 0.018 || uv.x > 0.982 || uv.y < 0.036 || uv.y > 0.968) return vec3(-1.0);
   vec2 p = (uv - vec2(0.018, 0.036)) / vec2(0.964, 0.932);
+  vec2 sm = p * vec2(0.60, 0.358);  // screen-space in meters
 
-  // Alpine sunset mountain desktop wallpaper (matches frame_001s.jpg & frame_065s.jpg!)
-  vec3 skyTop = vec3(0.02, 0.18, 0.36);
-  vec3 skyMid = vec3(0.04, 0.42, 0.58);
-  vec3 sunHor = vec3(0.96, 0.58, 0.12);
-  vec3 bg = mix(skyMid, skyTop, smoothstep(0.45, 0.98, p.y));
-  bg = mix(bg, sunHor, smoothstep(0.55, 0.28, p.y) * smoothstep(0.35, 0.95, p.x));
-  float ridge = 0.26 + 0.15 * sin(p.x * 5.2 + 0.6) + 0.06 * sin(p.x * 13.0);
-  if (p.y < ridge) {
-    bg = mix(vec3(0.025, 0.032, 0.042), vec3(0.28, 0.20, 0.14), smoothstep(ridge - 0.04, ridge, p.y) * step(0.62, p.x));
+  // Soft gradient dusk wallpaper with gentle dunes
+  vec3 bg = mix(vec3(0.10, 0.29, 0.45), vec3(0.035, 0.075, 0.17), smoothstep(0.15, 1.0, p.y));
+  float glow = exp(-length((p - vec2(0.78, 0.24)) * vec2(1.0, 1.5)) * 2.6);
+  bg += vec3(0.85, 0.46, 0.20) * glow * 0.50;
+  float dune1 = 0.20 + 0.07 * sin(p.x * 3.4 + 0.6);
+  float dune2 = 0.11 + 0.05 * sin(p.x * 4.6 + 2.2);
+  bg = mix(bg, vec3(0.045, 0.075, 0.12), smoothstep(0.012, -0.012, p.y - dune1) * 0.85);
+  bg = mix(bg, vec3(0.024, 0.040, 0.070), smoothstep(0.012, -0.012, p.y - dune2));
+  // Taskbar with tiny centered icons
+  bg = mix(bg, vec3(0.018, 0.022, 0.032), aaMask(sm.y - 0.013));
+  for (int k = 0; k < 4; k++) {
+    bg = mix(bg, vec3(0.30, 0.34, 0.44), aaMask(sdRBox(sm - vec2(0.27 + float(k) * 0.022, 0.0065), vec2(0.0055), 0.002)) * 0.8);
   }
-  if (p.y < 0.035) bg = vec3(0.02, 0.025, 0.034);
 
-  // Live RoomSync Desktop Window centered inside the right monitor!
-  if (p.x > 0.14 && p.x < 0.82 && p.y > 0.19 && p.y < 0.82) {
-    vec2 wp = (p - vec2(0.14, 0.19)) / vec2(0.68, 0.63);
-    bg = vec3(0.042, 0.046, 0.058);
+  // Live RoomSync desktop window (rounded, bordered, soft shadow)
+  vec2 wc = vec2(0.288, 0.1808);
+  vec2 wh = vec2(0.204, 0.11275);
+  float sdWin = sdRBox(sm - wc, wh, 0.010);
+  float sdShadow = sdRBox(sm - wc + vec2(0.0, 0.010), wh, 0.010);
+  bg *= 1.0 - 0.50 * exp(-max(sdShadow, 0.0) * 42.0) * step(0.0, sdWin);
 
-    // Live Shader Aura Preview Banner driven directly by the REAL live fixture colors!
-    if (wp.x > 0.04 && wp.x < 0.68 && wp.y > 0.45 && wp.y < 0.82) {
-      vec2 ap = (wp - vec2(0.04, 0.45)) / vec2(0.64, 0.37);
+  if (sdWin < 0.0007) {
+    vec2 wm = sm - (wc - wh);       // window-space meters, origin bottom-left
+    float W = 0.408;
+    float H = 0.2255;
+    vec3 win = vec3(0.050, 0.054, 0.068);
+
+    // Title bar with window dots
+    if (wm.y > H - 0.020) {
+      win = vec3(0.040, 0.044, 0.056);
+      win = mix(win, vec3(0.30, 0.33, 0.42), aaMask(sdCapsuleH(wm, 0.014, 0.060, H - 0.010, 0.0026)) * 0.8);
+      for (int k = 0; k < 3; k++) {
+        win = mix(win, vec3(0.34, 0.37, 0.46), aaMask(length(wm - vec2(W - 0.014 - float(k) * 0.011, H - 0.010)) - 0.0033) * 0.8);
+      }
+    }
+
+    // Live aura preview banner driven by the REAL live fixture colors
+    vec2 bC = vec2(0.145, 0.137);
+    vec2 bH = vec2(0.131, 0.045);
+    float sdB = sdRBox(wm - bC, bH, 0.008);
+    if (sdB < 0.0007) {
+      vec2 ap = (wm - (bC - bH)) / (bH * 2.0);
       float wv = 0.5 + 0.5 * sin(ap.x * 4.5 + uTime * 1.1 + sin(ap.y * 4.0));
       vec3 c1 = uH6076Segs[4] * (0.25 + 0.75 * uH6076Bri);
       vec3 c2 = uH617ASegs[7] * (0.25 + 0.75 * uH617ABri);
       vec3 c3 = uZenggeColor  * (0.25 + 0.75 * uZenggeBri);
-      bg = mix(mix(c1, c2, wv), c3, smoothstep(0.35, 0.85, ap.x * 0.7 + ap.y * 0.3));
+      vec3 aura = mix(mix(c1, c2, wv), c3, smoothstep(0.35, 0.85, ap.x * 0.7 + ap.y * 0.3));
+      aura *= 0.82 + 0.18 * ap.y;
+      win = mix(win, aura, aaMask(sdB));
     }
 
-    // Live Master Brightness Dial on top-right of RoomSync window
-    vec2 dialC = vec2(0.84, 0.63);
-    float dDial = length((wp - dialC) * vec2(1.0, 0.92));
-    if (abs(dDial - 0.115) < 0.014) {
-      bg = vec3(0.45, 0.48, 0.56);
-    }
+    // Master brightness dial (arc fills with live fixture brightness)
+    vec2 dv = wm - vec2(0.340, 0.137);
+    float dR = length(dv);
+    float theta = atan(dv.x, dv.y);
+    float inSweep = step(abs(theta), 2.356);
+    float frac01 = clamp((theta + 2.356) / 4.712, 0.0, 1.0);
+    float level = clamp((uH6076Bri + uH617ABri + uZenggeBri) * (1.0 / 3.0), 0.0, 1.0);
+    float ring = aaMask(abs(dR - 0.038) - 0.0045) * inSweep;
+    vec3 ringCol = frac01 <= level ? vec3(1.0, 0.62, 0.24) : vec3(0.15, 0.165, 0.215);
+    win = mix(win, ringCol, ring);
+    win = mix(win, vec3(0.074, 0.080, 0.104), aaMask(dR - 0.028));
+    vec3 dialDot = clamp(mix(uH6076Segs[4], uZenggeColor, 0.5), 0.0, 1.0);
+    win = mix(win, dialDot * (0.35 + 0.65 * level), aaMask(dR - 0.010));
 
-    // Mini Score Bar across middle
-    if (wp.x > 0.04 && wp.x < 0.96 && wp.y > 0.28 && wp.y < 0.35) {
-      float relX = (wp.x - 0.04) / 0.92;
-      vec3 barC = mix(uH6076Segs[3], uH617ASegs[7], 0.5) * 0.65;
-      bg = relX < uPlayProgress ? barC : vec3(0.11, 0.12, 0.16);
-      if (abs(relX - uPlayProgress) < 0.008) bg = vec3(1.0, 0.62, 0.22);
-    }
+    // Score / progress bar
+    float barL = 0.014;
+    float barR = 0.394;
+    float prog = clamp(uPlayProgress, 0.0, 1.0);
+    vec3 barC = clamp(mix(uH6076Segs[3], uH617ASegs[7], 0.5) * 0.75, 0.0, 1.0);
+    win = mix(win, vec3(0.11, 0.12, 0.16), aaMask(sdCapsuleH(wm, barL, barR, 0.066, 0.0035)));
+    win = mix(win, barC, aaMask(sdCapsuleH(wm, barL, barL + (barR - barL) * prog, 0.066, 0.0035)));
+    win = mix(win, vec3(1.0, 0.62, 0.22), aaMask(length(wm - vec2(barL + (barR - barL) * prog, 0.066)) - 0.0065));
 
-    // Three live fixture status dots at bottom of RoomSync window
-    if (wp.y > 0.06 && wp.y < 0.23) {
-      if (wp.x > 0.04 && wp.x < 0.33) bg = mix(vec3(0.065, 0.070, 0.090), uH6076Segs[4] * uH6076Bri, 0.22);
-      if (wp.x > 0.35 && wp.x < 0.65) bg = mix(vec3(0.065, 0.070, 0.090), uH617ASegs[7] * uH617ABri, 0.22);
-      if (wp.x > 0.67 && wp.x < 0.96) bg = mix(vec3(0.065, 0.070, 0.090), uZenggeColor * uZenggeBri, 0.22);
-    }
+    // Three live fixture cards
+    win = fixtureCard(wm, 0.077, uH6076Segs[4], uH6076Bri, win);
+    win = fixtureCard(wm, 0.211, uH617ASegs[7], uH617ABri, win);
+    win = fixtureCard(wm, 0.345, uZenggeColor,  uZenggeBri, win);
+
+    // Window hairline border
+    win = mix(win, vec3(0.22, 0.24, 0.31), aaMask(abs(sdWin) - 0.0006) * 0.9);
+    bg = mix(bg, win, aaMask(sdWin));
   }
   return bg * (0.48 + 0.42 * uMonitorDim);
+}
+
+// 75% keyboard top albedo: two-tone charcoal/grey caps with one soft accent key
+vec3 keyboardAlbedo(vec2 ku) {
+  vec3 caseCol = vec3(0.105, 0.112, 0.130);
+  vec2 kin = (ku - vec2(0.03, 0.07)) / vec2(0.94, 0.86);
+  if (kin.x < 0.0 || kin.x > 1.0 || kin.y < 0.0 || kin.y > 1.0) return caseCol;
+  vec2 cell = kin * vec2(15.0, 5.0);
+  vec2 ci = floor(cell);
+  vec2 f = fract(cell);
+  float row = ci.y;
+  bool space = (row > 3.5) && (kin.x > 0.26) && (kin.x < 0.66);
+  if (space) {
+    f.x = (kin.x - 0.26) / 0.40;
+  }
+  vec2 hs = space ? vec2(0.46, 0.38) : vec2(0.38, 0.38);
+  float sd = length(max(abs(f - 0.5) - hs + 0.12, 0.0)) - 0.12;
+  float keyMask = 1.0 - smoothstep(-0.03, 0.03, sd);
+  vec3 cap = vec3(0.74, 0.74, 0.77);
+  bool isMod = (ci.x < 0.5) || (ci.x > 13.5) || (row > 3.5);
+  if (isMod && !space) cap = vec3(0.34, 0.36, 0.42);
+  if (ci.x < 0.5 && row < 0.5) cap = vec3(0.88, 0.50, 0.38);
+  return mix(caseCol, cap, keyMask);
 }
 
 // ---------------------------------------------------------------------------
@@ -735,15 +965,24 @@ void main() {
       col = evaluateBedroomLighting(P, N, V, ceilAlbedo, 0.88, ceilFres, 2);
 
     } else if (h.mat == 3) {
-      // Satin charcoal-black desk with physical Schlick Fresnel reflections
-      vec3 deskAlbedo = vec3(0.024, 0.027, 0.033);
-      float deskFres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-      float deskSpec = mix(0.28, 0.92, deskFres);
-      col = evaluateBedroomLighting(P, N, V, deskAlbedo, 0.34, deskSpec, 3);
+      // Satin charcoal desk with chamfered front edge and physical Schlick Fresnel reflections
+      vec3 dN = N;
+      float edgeZ = 0.55 - P.z;
+      if (N.y > 0.5 && edgeZ < 0.014) {
+        dN = normalize(N + vec3(0.0, 0.0, 1.0) * clamp(1.0 - edgeZ / 0.014, 0.0, 1.0) * 0.9);
+      }
+      if (N.z > 0.5) {
+        dN = normalize(N + vec3(0.0, 1.0, 0.0) * clamp(1.0 + P.y / 0.014, 0.0, 1.0) * 0.9);
+      }
+      vec3 deskAlbedo = vec3(0.026, 0.029, 0.036);
+      if (N.z > 0.5) deskAlbedo *= 0.85;
+      float deskFres = 0.04 + 0.96 * pow(1.0 - max(dot(dN, V), 0.0), 5.0);
+      float deskSpec = mix(0.24, 0.85, deskFres);
+      col = evaluateBedroomLighting(P, dN, V, deskAlbedo, 0.40, deskSpec, 3);
 
     } else if (h.mat == 4) {
-      // Matte black plastic / anodized metal hardware (stands, monitor arm, lamp cap)
-      col = evaluateBedroomLighting(P, N, V, vec3(0.032, 0.035, 0.041), 0.34, 0.40, 4);
+      // Matte charcoal hardware (stands, arms, plates, lamp base)
+      col = evaluateBedroomLighting(P, N, V, vec3(0.036, 0.039, 0.046), 0.40, 0.40, 4);
 
     } else if (h.mat == 5) {
       // Govee H6076 Frosted Acrylic 7-Segment Vertical Diffuser Wand!
@@ -758,7 +997,7 @@ void main() {
       col = unlitAcrylic * 0.42 + coreCol * emis * (0.58 + 0.52 * viewEdge);
 
     } else if (h.mat == 6 || h.mat == 7 || h.mat == 8) {
-      // Triple Monitors (front active panel vs matte black bezel/back)
+      // Triple Monitors (front active panel vs matte charcoal rounded bezel/back)
       vec3 scr = vec3(-1.0);
       if (h.extra.x > 0.5) {
         if (h.mat == 6) scr = renderLeftPortraitScreen(h.uv);
@@ -766,52 +1005,23 @@ void main() {
         else scr = renderRightRoomSyncScreen(h.uv);
       }
       if (scr.x < 0.0) {
-        // Matte black monitor bezel / rear chassis catching ambient & edge glints
-        col = evaluateBedroomLighting(P, N, V, vec3(0.032, 0.034, 0.040), 0.36, 0.45, 4);
-        // Subtle red AOC accent trim along bottom bezel of center monitor
-        if (h.mat == 7 && h.extra.x > 0.5 && h.uv.y < 0.014) {
-          col += vec3(0.22, 0.02, 0.02);
-        }
+        col = evaluateBedroomLighting(P, N, V, vec3(0.036, 0.038, 0.045), 0.30, 0.55, 4);
+        // Subtle rim highlight along the beveled bezel edge
+        vec2 hsz = (h.mat == 6) ? vec2(0.168, 0.305) : ((h.mat == 7) ? vec2(0.322, 0.192) : vec2(0.312, 0.192));
+        vec2 edgeD = (1.0 - abs(h.uv * 2.0 - 1.0)) * hsz;
+        float rim = smoothstep(0.010, 0.0, min(edgeD.x, edgeD.y));
+        col += vec3(0.050, 0.055, 0.068) * rim * step(0.5, h.extra.x);
       } else {
         // Active LCD surface + subtle glossy anti-glare room light reflection!
         vec3 refl = evaluateBedroomLighting(P, N, V, vec3(0.02), 0.28, 0.45, 4);
         col = scr + refl * 0.38;
       }
 
-    } else if (h.mat == 9) {
-      // Lavender 8BitDo Gamepad
-      vec3 padCol = vec3(0.54, 0.45, 0.62);
-      col = evaluateBedroomLighting(P, N, V, padCol, 0.42, 0.38, 9);
-
     } else if (h.mat == 10) {
-      // Compact 75% Mechanical Keyboard (beige keycaps + yellow Esc + sage spacebar!)
-      vec3 kbCol = vec3(0.24, 0.24, 0.26);
-      if (N.y > 0.6) {
-        vec2 ku = h.uv;
-        vec2 grid = fract(ku * vec2(15.0, 5.0));
-        float keyMask = step(0.10, grid.x) * step(grid.x, 0.90) * step(0.12, grid.y) * step(grid.y, 0.88);
-        vec3 cap = vec3(0.76, 0.74, 0.70);
-        // Signature yellow Esc key (top-left)
-        if (ku.x < 0.08 && ku.y < 0.22) cap = vec3(0.95, 0.74, 0.14);
-        // Signature sage-green spacebar (bottom-center)
-        if (ku.x > 0.26 && ku.x < 0.66 && ku.y > 0.78) {
-          cap = vec3(0.56, 0.68, 0.60);
-          keyMask = step(0.08, ku.y - 0.78);
-        }
-        kbCol = mix(vec3(0.14, 0.14, 0.16), cap, keyMask);
-      }
-      col = evaluateBedroomLighting(P, N, V, kbCol, 0.48, 0.28, 10);
-
-    } else if (h.mat == 11) {
-      // Translucent Amber Glass Cat Bottle catching H617A caustics & Fresnel glow!
-      float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-      vec3 glassLit = evaluateBedroomLighting(P, N, V, vec3(0.55, 0.24, 0.06), 0.09, 1.35, 11);
-      vec3 caustic = uH617ASegs[9] * uH617ABri * (0.35 + 0.95 * fres) * vec3(1.1, 0.75, 0.55);
-      col = glassLit + caustic + vec3(0.18, 0.08, 0.02) * fres;
-
-    } else if (h.mat == 12) {
-      // Glowing little neon-green desk duck/slime figurine under center monitor
-      col = evaluateBedroomLighting(P, N, V, vec3(0.12, 0.82, 0.22), 0.35, 0.50, 12) + vec3(0.02, 0.14, 0.03);
+      // Sleek minimal 75% keyboard
+      vec3 kbCol = vec3(0.105, 0.112, 0.130);
+      if (N.y > 0.6) kbCol = keyboardAlbedo(h.uv);
+      col = evaluateBedroomLighting(P, N, V, kbCol, 0.46, 0.30, 10);
 
     } else if (h.mat == 13) {
       // ZENGGE Crystal Convex Lens glowing behind monitor gap
@@ -820,12 +1030,22 @@ void main() {
       col = uZenggeColor * (0.22 + 1.95 * lensBri) * (0.48 + 0.68 * f);
 
     } else if (h.mat == 14) {
-      // Matte-white wireless mouse shell
-      col = evaluateBedroomLighting(P, N, V, vec3(0.84, 0.85, 0.87), 0.34, 0.36, 14);
+      // Smooth matte-white sculpted mouse with button split + scroll wheel
+      vec3 mouseCol = vec3(0.84, 0.85, 0.88);
+      vec3 lp = h.extra;
+      if (lp.z < -0.12 && abs(lp.x) < 0.035) mouseCol = vec3(0.50, 0.51, 0.55);
+      if (lp.z < -0.28 && lp.z > -0.52 && abs(lp.x) < 0.10) mouseCol = vec3(0.16, 0.17, 0.20);
+      col = evaluateBedroomLighting(P, N, V, mouseCol, 0.36, 0.34, 14);
 
     } else if (h.mat == 15) {
-      // Ultra-matte black woven cloth mousepad / desk mat
-      col = evaluateBedroomLighting(P, N, V, vec3(0.015, 0.016, 0.019), 0.88, 0.05, 15);
+      // Ultra-matte black woven cloth desk mat with a subtle stitched edge
+      vec3 matCol = vec3(0.015, 0.016, 0.020);
+      if (N.y > 0.5) {
+        vec2 e = min(h.uv, 1.0 - h.uv) * vec2(0.64, 0.27);
+        float em = min(e.x, e.y);
+        matCol += vec3(0.020, 0.022, 0.030) * smoothstep(0.0012, 0.0, abs(em - 0.0065));
+      }
+      col = evaluateBedroomLighting(P, N, V, matCol, 0.88, 0.05, 15);
     }
 
     // Subtle localized atmospheric scatter around H6076 tube & ZENGGE beam
