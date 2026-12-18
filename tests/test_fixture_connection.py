@@ -22,7 +22,7 @@ class Connections(unittest.IsolatedAsyncioTestCase):
 
     async def test_disconnect_gates_auto_reconnect_power_and_reconnect_restores_scene(self):
         future=self.request(False)
-        await self.owner.render_step()
+        await self.settle(future)
         self.assertEqual(future.result()['status'],'acknowledged')
         self.assertFalse(self.lights[0].is_connected)
         self.lights[0].auto_reconnect=True
@@ -32,7 +32,8 @@ class Connections(unittest.IsolatedAsyncioTestCase):
         self.lights[0].set_color.assert_not_awaited()
         player=self.owner.player
         future=self.request(True)
-        await self.owner.render_step(); await self.owner.render_step()
+        await self.settle(future)
+        await self.owner.render_step()
         self.assertEqual(future.result()['status'],'acknowledged')
         self.assertTrue(self.lights[0].is_connected)
         self.assertNotIn('h6076',self.owner.disconnected_fixtures)
@@ -65,18 +66,18 @@ class Connections(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(lamp.events,[])
         floor.connect=connect
         future=self.request(True)
-        await self.owner.render_step()
+        await self.settle(future)
         self.assertEqual(future.result()['status'],'acknowledged')
         self.assertEqual(self.owner.disconnected_fixtures,{'zengge'})
 
     async def test_failed_connect_stays_gated_and_can_retry(self):
         self.lights[0].connect=AsyncMock(side_effect=RuntimeError('radio unavailable'))
-        future=self.request(True); await self.owner.render_step()
+        future=self.request(True); await self.settle(future)
         self.assertEqual(future.result()['status'],'rejected')
         self.assertIn('radio unavailable',future.result()['reason'])
         self.assertIn('h6076',self.owner.disconnected_fixtures)
         self.lights[0].connect=AsyncMock(return_value=0)
-        future=self.request(True); await self.owner.render_step()
+        future=self.request(True); await self.settle(future)
         self.assertEqual(future.result()['status'],'acknowledged')
 
     async def test_manual_disconnect_supersedes_late_startup_without_cancelling_peers(self):
@@ -183,7 +184,7 @@ class Connections(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.lights[0].is_connected)
         release.set(); await task
         self.assertFalse(future.done())
-        await self.owner.render_step()
+        await self.settle(future)
         self.assertFalse(self.lights[0].is_connected)
 
 
