@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "roomsync"
-version = "0.1.1"
+version = "0.1.2"
 description = "Windows RGB lighting synchronization instrument for music playback"
 readme = "README.md"
 license = { file = "LICENSE" }

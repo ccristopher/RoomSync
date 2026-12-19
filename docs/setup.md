@@ -46,7 +46,7 @@ Download the wheel from the latest release. With Python 3.12 or newer, open Powe
 
 ```powershell
 py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\roomsync-0.1.1-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\roomsync-0.1.2-py3-none-any.whl
 .\.venv\Scripts\roomsync-desktop.exe --dry-run
 ```
 
@@ -55,7 +55,7 @@ For live playback, launch `roomsync-desktop.exe` without `--dry-run`. Add `--sim
 For live automatic generation, install the wheel with its ML extra into that same environment.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install ".\roomsync-0.1.1-py3-none-any.whl[ml]"
+.\.venv\Scripts\python.exe -m pip install ".\roomsync-0.1.2-py3-none-any.whl[ml]"
 ```
 
-Download the [official Beat This! checkpoint](https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt) and place it at `~/.cache/torch/hub/checkpoints/beat_this-final0.ckpt`. The v0.1.1 model SHA-256 is `8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331`. The wheel includes both the desktop console and the simulator frontend.
+Download the [official Beat This! checkpoint](https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt) and place it at `~/.cache/torch/hub/checkpoints/beat_this-final0.ckpt`. The v0.1.2 model SHA-256 is `8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331`. The wheel includes both the desktop console and the simulator frontend.

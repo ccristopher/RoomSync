@@ -99,3 +99,5 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md
 ## License
 
 RoomSync is licensed under the [GNU GPL v3](LICENSE). Bundled fonts have their own notices in [the font directory](design/instrument-web-prototype/public/fonts/type-study).
+
+The [browser demo](https://roomsync-showcase.vercel.app/) uses separately licensed music. [Lovers Rock by TV Girl](https://freemusicarchive.org/music/TV_Girl/French_exit/TV_Girl_-_French_Exit_-_09_Lovers_Rock/) is for noncommercial use with attribution. [Ember by Kubbi](https://www.newgrounds.com/audio/listen/974737) and its synchronized preview are licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Neither recording is included in this repository.
