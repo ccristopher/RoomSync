@@ -1615,7 +1615,8 @@ def main():
     parser.add_argument('--generation-evidence-dir',type=Path,help='Derived-only native packet/metadata receipts for automatic generation.')
     parser.add_argument('--state-api-port',type=int,help='Opt in to loopback GET /api/v1/state on this port.')
     parser.add_argument('--json-status',action='store_true',help='Print machine-readable JSON status instead of the readable terminal view.')
-    parser.add_argument('--provisional-cache-dir',type=Path,default=ROOT/'experimental_cache'/'approximate-v1')
+    from roomsync.approximate_generation import CACHE as default_provisional_cache
+    parser.add_argument('--provisional-cache-dir',type=Path,default=default_provisional_cache)
     parser.add_argument('--provisional-duration-exceptions',type=Path,help='JSON list naming full saved recording identity and one exact observed duration.')
     parser.add_argument('--provisional-startup',choices=['immediate','ambient'],default='immediate',help='Experimental Cider-first startup, or conservative ambience until content lock.')
     parser.add_argument('--evidence-output',type=Path,help='Fresh derived-only diagnostic JSON; never PCM.')

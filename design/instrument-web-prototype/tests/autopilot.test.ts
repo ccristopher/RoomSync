@@ -134,6 +134,9 @@ test('routine skips and other-track outcomes do not mark header Not ready or Aut
   assert.equal(currentFailure.signals.phase, 'failed');
   assert.equal(currentFailure.signals.statusLabel, 'Couldn\u2019t build show');
   assert.equal(livePresentation(mk('qpc_gap_or_overlap'), 15, 'connected').signals.statusLabel, 'Audio gap · Replay from start');
+  for (const reason of ['beat_this_dependencies_missing', 'beat_this_model_missing']) {
+    assert.equal(livePresentation(mk(reason), 15, 'connected').signals.statusLabel, 'Finish Beat This! setup');
+  }
 });
 
 test('signal descriptions reflect active combinations and Autopilot animations', () => {

@@ -106,6 +106,7 @@ export function livePresentation(snapshot: LiveSnapshot | null, position: number
   const outcomeTrackId = trackOutcome?.identity?.track_id;
   const outcome = outcomeTrackId && outcomeTrackId === snapshot?.trackId ? trackOutcome : null;
   const outcomeReason = outcome?.reason ?? null;
+  const beatThisMissing = outcomeReason === 'beat_this_dependencies_missing' || outcomeReason === 'beat_this_model_missing';
   const isRoutineOutcome = Boolean(outcomeReason && (BENIGN_OUTCOME_REASONS.has(outcomeReason) || SKIPPED_TAKE_REASONS.has(outcomeReason)));
   const failed = Boolean(
     snapshot?.generationEnabled &&
@@ -138,7 +139,9 @@ export function livePresentation(snapshot: LiveSnapshot | null, position: number
               ? 'Show library full'
               : outcomeReason === 'qpc_gap_or_overlap'
                 ? 'Audio gap · Replay from start'
-                : 'Couldn\u2019t build show'
+                : beatThisMissing
+                  ? 'Finish Beat This! setup'
+                  : 'Couldn\u2019t build show'
             : phase === 'ready'
               ? 'Concert show playing'
               : snapshot?.generationEnabled

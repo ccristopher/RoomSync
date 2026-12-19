@@ -1,0 +1,17 @@
+:root { color-scheme: dark; background:#171622; color:#f7f2ea; font: 16px/1.5 system-ui,sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; }
+main { width:min(calc(100% - 32px),1100px); margin:0 auto 2rem; }
+header { display:flex; justify-content:space-between; gap:1rem; padding:1.35rem 0; border-bottom:1px solid #514557; }
+a { color:#ffcb94; text-underline-offset:.25em; }
+h1 { font:clamp(2.5rem,7vw,5rem)/1.05 Georgia,serif; margin:1.2rem 0 .4rem; }
+p { color:#ddd1df; margin:.35rem 0 1rem; }
+.room { aspect-ratio:16/9; background:#252035; border:1px solid #514557; overflow:hidden; }
+.room img,.room canvas { width:100%; height:100%; object-fit:cover; }
+section { display:flex; flex-wrap:wrap; align-items:center; gap:.7rem 1.1rem; padding:1rem 0; }
+label { display:flex; align-items:center; gap:.4rem; }
+.position { flex:1 1 12rem; }
+input[type=range] { width:100%; min-width:5rem; accent-color:#ffcb94; }
+button,select { color:inherit; background:#30263a; border:1px solid #806983; padding:.5rem .75rem; font:inherit; min-height:44px; }
+#play { color:#261a29; background:#ffcb94; min-width:5rem; font-weight:bold; }
+:focus-visible { outline:2px solid #ffcb94; outline-offset:3px; }

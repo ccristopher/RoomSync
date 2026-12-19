@@ -357,6 +357,8 @@ class SongCatalogEntry:
 
 
 def _resolve_simulator_pairs_dirs(root: Path = REPO_ROOT) -> List[Path]:
+    if BUNDLED.is_dir() and root == BUNDLED:
+        return [Path.home() / '.roomsync' / 'simulator-pairs']
     dirs: List[Path] = []
     local = root / "experimental_cache" / "simulator-pairs"
     dirs.append(local)
