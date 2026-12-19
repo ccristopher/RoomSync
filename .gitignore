@@ -20,7 +20,7 @@ env/
 .idea/
 .Rhistory
 .agents/
-AGENTS.md
+/AGENTS.local.md
 skills-lock.json
 
 # Generated diagnostic reports, visual captures, and runtime caches

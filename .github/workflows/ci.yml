@@ -139,7 +139,7 @@ jobs:
               ".agents/",
               "design/instrument-web-prototype/screenshots/",
           )
-          forbidden_exact = {"AGENTS.md", "skills-lock.json"}
+          forbidden_exact = {"AGENTS.local.md", "skills-lock.json"}
           forbidden = [
               f for f in files
               if f in forbidden_exact or f.startswith(forbidden_prefixes) or f.endswith(".Rhistory")
