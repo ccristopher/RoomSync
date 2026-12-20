@@ -1,48 +1,49 @@
-# Set up RoomSync
+# Setup
 
-Install RoomSync on Windows 10 or 11 x64 using **`RoomSyncSetup.exe`** from the [latest release](https://github.com/ccristopher/RoomSync/releases/latest). Open **RoomSync Demo** from the Start menu whenever you want to try the controls without hardware.
+Download `RoomSyncSetup.exe` from the [latest release](https://github.com/ccristopher/RoomSync/releases/latest) on Windows 10 or 11 x64. You can open **RoomSync Demo** from the Start menu at any time to explore the UI with virtual lights.
 
 - [Connect Cider](#connect-cider)
 - [Connect your lights](#connect-your-lights)
-- [Automatically generate a show](#automatically-generate-a-show)
+- [Generate shows automatically](#generate-shows-automatically)
+- [Verify the installer](#verify-the-installer)
 - [Running from source](#running-from-source)
 
 ## Connect Cider
 
 1. Start [Cider](https://cider.sh/).
-2. In **Cider -> Settings -> Connectivity**, grant **RoomSync** Playback permission. Also grant Audio for automatic show generation. Library is optional and enables animated cover lookup.
-3. Open **RoomSync** from the Start menu. Play a song and check that RoomSync shows its title and playback progress.
+2. Open **Settings -> Connectivity** and grant **RoomSync** Playback permission. Grant Audio as well if you want automatic show generation. Library permission is optional and enables animated artwork.
+3. Launch **RoomSync** from the Start menu, play a song, and confirm the track title and progress appear.
 
-For guided authorization from PowerShell (add `--library` for animated covers):
+If you prefer the guided CLI authorization flow (add `--library` for animated covers):
 
 ```powershell
 & "$env:LOCALAPPDATA\Programs\RoomSync\runtime\python.exe" -m roomsync.audio.cider_compat --authorize
 ```
 
-Approve the permission dialog in Cider and restart RoomSync. RoomSync reads its grant from Cider's local configuration. For manual setup, set `CIDER_API_TOKEN` (and optionally `CIDER_AUDIO_TOKEN`) in the shell you launch RoomSync from. Keep credentials out of Git.
+Approve the prompt in Cider and restart RoomSync. By default RoomSync reads the grant from Cider's local config. You can also pass `CIDER_API_TOKEN` (and optionally `CIDER_AUDIO_TOKEN`) in your environment. Do not commit tokens to Git.
 
 ## Connect your lights
 
-1. Power on your fixtures, enable Bluetooth, and connect the H6076 and your PC to the same network if using LAN.
-2. In PowerShell, discover fixtures and save their addresses:
+1. Turn on your lights, enable Bluetooth, and keep the H6076 on the same LAN as your PC if you plan to use UDP control.
+2. Scan and save your fixture addresses:
 
    ```powershell
    & "$env:LOCALAPPDATA\Programs\RoomSync\runtime\python.exe" -m roomsync.hardware.discovery --lan --save
    ```
 
-3. Restart RoomSync and check fixture status in the desktop app.
+3. Restart RoomSync and check the fixture cards in the app.
 
-Discovery writes `~/.roomsync/devices.json`. For manual overrides, set `ROOMSYNC_H6076_ADDRESS`, `ROOMSYNC_H617A_ADDRESS`, `ROOMSYNC_ZENGGE_ADDRESS`, or `ROOMSYNC_H6076_IP`. The H6076 supports 7 color segments and the H617A supports 15.
+Discovery saves addresses to `~/.roomsync/devices.json`. To override them manually, set `ROOMSYNC_H6076_ADDRESS`, `ROOMSYNC_H617A_ADDRESS`, `ROOMSYNC_ZENGGE_ADDRESS`, or `ROOMSYNC_H6076_IP`. The H6076 has 7 addressable color segments and the H617A has 15.
 
-## Automatically generate a show
+## Generate shows automatically
 
-1. Make sure **Beat This!** is installed. If setup was skipped or interrupted, run **Set up RoomSync Beat This!** from the Start menu. Audio captured for analysis stays in RAM and is never saved to disk.
-2. In Cider, turn off **Automix**, **Crossfade**, and **crossfade on skip**. Cider 4.1.0.11126 reports some handoffs as crossfades; RoomSync uses the Audio grant and verifies those settings to interpret transitions safely.
-3. Enable **Autopilot** in RoomSync. Play an uncached track from the beginning without seeking. Once Autopilot reports **Show ready**, replaying the track uses the saved show.
+1. Confirm Beat This! is installed. If setup skipped it, run **Set up RoomSync Beat This!** from the Start menu. Audio analyzed for show generation stays in RAM and is never written to disk.
+2. In Cider, turn off **Automix**, **Crossfade**, and **crossfade on skip**. Cider 4.1.0.11126 reports some track handoffs as crossfades, so RoomSync checks those settings with the Audio grant before accepting a recording.
+3. Turn on **Autopilot** and play an uncached track from the start without seeking. When Autopilot reports **Show ready**, future plays reuse the saved show.
 
-## Verifying the installer
+## Verify the installer
 
-GitHub attaches a native SHA-256 digest to every release asset on the Releases page and API. Compare your download in PowerShell:
+GitHub computes a SHA-256 digest for every release asset and displays it on the Releases page and API. Compare your download in PowerShell:
 
 ```powershell
 Get-FileHash .\RoomSyncSetup.exe -Algorithm SHA256
@@ -50,4 +51,4 @@ Get-FileHash .\RoomSyncSetup.exe -Algorithm SHA256
 
 ## Running from source
 
-Developers and advanced users can build and run RoomSync directly from source without the installer. See [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md) for setup, optional ML environment instructions, and checks.
+See [.github/CONTRIBUTING.md](../.github/CONTRIBUTING.md) if you want to run RoomSync from a checkout, build the UI, or set up the optional ML environment.

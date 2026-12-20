@@ -6,14 +6,13 @@ carry cue/command identities through gather, wait_for, and worker threads.
 
 from __future__ import annotations
 
-from contextlib import contextmanager, asynccontextmanager
-from contextvars import ContextVar
-from functools import wraps
-from itertools import count
-from inspect import signature
 import json
 import time
-
+from contextlib import asynccontextmanager, contextmanager
+from contextvars import ContextVar
+from functools import wraps
+from inspect import signature
+from itertools import count
 
 _recorder = ContextVar("roomsync_timing_recorder", default=None)
 _context = ContextVar("roomsync_timing_context", default={})

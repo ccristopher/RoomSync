@@ -138,9 +138,10 @@ def main():
     import json
     from dataclasses import asdict
     from pathlib import Path
+
     from roomsync.audio.feature_recorder import SongFeatureProfile
-    from roomsync.audio.rich_feature_recorder import RichFeatureProfile
     from roomsync.audio.rhythm_analyzer import RhythmProfile
+    from roomsync.audio.rich_feature_recorder import RichFeatureProfile
 
     parser = argparse.ArgumentParser(description="Audit saved acquisition evidence without Cider or playback.")
     parser.add_argument("profiles", nargs="+")

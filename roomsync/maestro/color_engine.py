@@ -1,6 +1,4 @@
 """
-roomsync.maestro.color_engine
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Perceptual OKLCH Color Story & Musical Synesthesia Engine for RoomSync Maestro.
 
 Design philosophy:
@@ -29,9 +27,10 @@ Design philosophy:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any
 
 from roomsync.maestro.analyzer import SongDNA, SongMusicalMap
 from roomsync.maestro.structure import (
@@ -44,8 +43,8 @@ from roomsync.maestro.structure import (
     CHAPTER_VERSE,
 )
 
-RGB = Tuple[int, int, int]
-OKLCH = Tuple[float, float, float]  # (L in [0..1], C >= 0, H_deg in [0..360))
+RGB = tuple[int, int, int]
+OKLCH = tuple[float, float, float]  # (L in [0..1], C >= 0, H_deg in [0..360))
 
 # Standard RoomSync 3-zone segment masks (strictly disjoint, <= 3 groups per device)
 # H6076: 7 vertical segments (bit 0 = bottom floor .. bit 6 = top crown)
@@ -59,9 +58,7 @@ H617A_MASK_SHOULDERS = 0x0C38  # segs 3..5 and 9..11 (mid wash)
 H617A_MASK_CENTER = 0x03C0  # segs 6..8 (center focal)
 
 
-# ---------------------------------------------------------------------------
 # Pure-Math OKLab / OKLCH <-> sRGB Perceptual Conversions
-# ---------------------------------------------------------------------------
 
 
 def _srgb_to_linear(c: float) -> float:
@@ -87,7 +84,7 @@ def _cbrt(x: float) -> float:
     return -((-x) ** (1.0 / 3.0))
 
 
-def rgb_to_oklab(rgb: RGB) -> Tuple[float, float, float]:
+def rgb_to_oklab(rgb: RGB) -> tuple[float, float, float]:
     r = _srgb_to_linear(rgb[0] / 255.0)
     g = _srgb_to_linear(rgb[1] / 255.0)
     b = _srgb_to_linear(rgb[2] / 255.0)
@@ -113,7 +110,7 @@ def rgb_to_oklch(rgb: RGB) -> OKLCH:
     return (L, C, H)
 
 
-def _oklab_to_linear_srgb(L: float, a: float, b: float) -> Tuple[float, float, float]:
+def _oklab_to_linear_srgb(L: float, a: float, b: float) -> tuple[float, float, float]:
     l_ = L + 0.3963377774 * a + 0.2158037573 * b
     m_ = L - 0.1055613458 * a - 0.0638541728 * b
     s_ = L - 0.0894841775 * a - 1.2914855480 * b
@@ -236,9 +233,7 @@ def ensure_perceptual_separation(
     return oklch_to_rgb(max(0.32, min(0.88, La + 0.12)), max(Ca, 0.14), (Ha + sign * 120.0) % 360.0)
 
 
-# ---------------------------------------------------------------------------
 # Data Models
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -251,11 +246,11 @@ class ChapterPalette:
     h617a: RGB
     zengge: RGB
     # Sculpted 3-zone segment gradients for H6076 (7 segs) and H617A (15 segs)
-    h6076_segments: Tuple[Tuple[RGB, int], ...]
-    h617a_segments: Tuple[Tuple[RGB, int], ...]
+    h6076_segments: tuple[tuple[RGB, int], ...]
+    h617a_segments: tuple[tuple[RGB, int], ...]
     # Harmonized overlay / effect colors
-    bloom_peaks: Dict[str, RGB]
-    impact_peaks: Dict[str, RGB]
+    bloom_peaks: dict[str, RGB]
+    impact_peaks: dict[str, RGB]
     riser_base: RGB
     riser_tip: RGB
     riser_peak: RGB
@@ -263,17 +258,17 @@ class ChapterPalette:
     cascade_top: RGB
     cascade_bottom: RGB
     ember_color: RGB
-    star_colors: Tuple[RGB, RGB, RGB, RGB]
-    hit_colors: Dict[str, RGB]  # kick_sub, snare_crash, harmonic_stab, broadband_hit
+    star_colors: tuple[RGB, RGB, RGB, RGB]
+    hit_colors: dict[str, RGB]  # kick_sub, snare_crash, harmonic_stab, broadband_hit
 
-    def device_base_map(self) -> Dict[str, RGB]:
+    def device_base_map(self) -> dict[str, RGB]:
         return {
             "h6076": self.h6076,
             "h617a": self.h617a,
             "zengge": self.zengge,
         }
 
-    def to_summary_dict(self) -> Dict[str, Any]:
+    def to_summary_dict(self) -> dict[str, Any]:
         return {
             "h6076": list(self.h6076),
             "h617a": list(self.h617a),
@@ -290,9 +285,9 @@ class ColorStory:
     source: str  # "dynamic_palette", "artwork", "curated:<key>", "synesthesia"
     name: str  # Human-readable color world title
     rationale: str
-    anchor_hues_deg: Tuple[float, float, float]  # (primary_H, secondary_H, contrast_H)
-    chapters: Dict[str, ChapterPalette]
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    anchor_hues_deg: tuple[float, float, float]  # (primary_H, secondary_H, contrast_H)
+    chapters: dict[str, ChapterPalette]
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def get(self, chapter: str) -> ChapterPalette:
         return self.chapters.get(chapter, self.chapters[CHAPTER_VERSE])
@@ -349,7 +344,7 @@ class ColorStory:
             hit_colors=dict(base.hit_colors),
         )
 
-    def to_summary_dict(self) -> Dict[str, Any]:
+    def to_summary_dict(self) -> dict[str, Any]:
         return {
             "source": self.source,
             "name": self.name,
@@ -359,12 +354,10 @@ class ColorStory:
         }
 
 
-# ---------------------------------------------------------------------------
 # Curated Palette Archetypes (in OKLCH hue/chroma anchors — full spectrum!)
-# ---------------------------------------------------------------------------
 
 # Format: (display_name, primary_H, secondary_H, backdrop_H, contrast_H, chroma_scale, lightness_bias)
-_CURATED_ARCHETYPES: Dict[str, Tuple[str, float, float, float, float, float, float]] = {
+_CURATED_ARCHETYPES: dict[str, tuple[str, float, float, float, float, float, float]] = {
     "indie_twilight": (
         "Indie Twilight (Indigo, Dusk Rose & Amber)",
         278.0,  # rich twilight violet-indigo
@@ -431,9 +424,7 @@ _CURATED_ARCHETYPES: Dict[str, Tuple[str, float, float, float, float, float, flo
 }
 
 
-# ---------------------------------------------------------------------------
 # Color Story Engine
-# ---------------------------------------------------------------------------
 
 
 class ColorStoryEngine:
@@ -449,8 +440,8 @@ class ColorStoryEngine:
         self,
         score: SongMusicalMap,
         palette_key: str = "auto",
-        dynamic_palette: Optional[Dict[str, Any]] = None,
-        artwork_rgb: Optional[Sequence[Any]] = None,
+        dynamic_palette: dict[str, Any] | None = None,
+        artwork_rgb: Sequence[Any] | None = None,
     ) -> ColorStory:
         dna = score.dna
 
@@ -505,9 +496,7 @@ class ColorStoryEngine:
         # Tier 4: Autonomous Musical Synesthesia from SongDNA
         return self._compose_synesthesia_story(score)
 
-    # -----------------------------------------------------------------------
     # Autonomous Musical Synesthesia (SongDNA -> Bespoke Color World)
-    # -----------------------------------------------------------------------
 
     def _compose_synesthesia_story(self, score: SongMusicalMap) -> ColorStory:
         dna = score.dna
@@ -585,9 +574,7 @@ class ColorStoryEngine:
             rationale=rationale,
         )
 
-    # -----------------------------------------------------------------------
     # Core 7-Chapter OKLCH Palette Synthesizer (Symmetric Full-Spectrum!)
-    # -----------------------------------------------------------------------
 
     def _build_story_from_rgb_anchors(
         self,
@@ -654,7 +641,7 @@ class ColorStoryEngine:
 
         # Build each of the 7 chapters with deliberate Lightness, Chroma, Figure-Ground
         # separation, and sculpted 3-zone gradients across H6076 (7 segs) & H617A (15 segs).
-        chapters: Dict[str, ChapterPalette] = {}
+        chapters: dict[str, ChapterPalette] = {}
 
         # 1. OPENING (Act I): Moody, atmospheric, restrained chroma — invites the room in
         chapters[CHAPTER_OPENING] = self._assemble_chapter(
@@ -893,14 +880,12 @@ class ColorStoryEngine:
             hit_colors=hit_colors,
         )
 
-    # -----------------------------------------------------------------------
     # Anchor Parsers
-    # -----------------------------------------------------------------------
 
     @staticmethod
     def _extract_dynamic_anchors(
-        dp: Dict[str, Any],
-    ) -> Optional[Tuple[RGB, RGB, RGB, str]]:
+        dp: dict[str, Any],
+    ) -> tuple[RGB, RGB, RGB, str] | None:
         # Supports ALL RoomSync dynamic palette formats:
         #   1. MuQ-MuLan resolved_palette: {"verse": {"h6076": [...], "h617a": [...], "zengge": [...]}, "drop": {...}}
         #   2. {"colors": {"h6076": ..., "h617a": ..., "zengge": ...}}
@@ -943,11 +928,11 @@ class ColorStoryEngine:
 
     @staticmethod
     def _extract_artwork_anchors(
-        artwork_rgb: Optional[Any],
-    ) -> Optional[Tuple[RGB, RGB, RGB]]:
+        artwork_rgb: Any | None,
+    ) -> tuple[RGB, RGB, RGB] | None:
         if artwork_rgb is None:
             return None
-        colors: List[RGB] = []
+        colors: list[RGB] = []
         # Support ArtworkSnapshot-like objects or dicts or raw list of RGB tuples
         if hasattr(artwork_rgb, "palette") and getattr(artwork_rgb, "palette"):
             for c in getattr(artwork_rgb, "palette"):

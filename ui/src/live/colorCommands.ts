@@ -13,7 +13,7 @@ export class ColorCommands extends CommandQueue<string> {
     send: (value: string, session: string, id: string, signal: AbortSignal) => Promise<unknown>,
     delayMs = 40,
     timeoutMs = 4000,
-    label = 'Color Lock',
+    label = 'Color Lock'
   ) {
     super(changed, send, normalizeColor, delayMs, timeoutMs, label);
   }

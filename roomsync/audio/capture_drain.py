@@ -6,8 +6,8 @@ is fatal. All COM operations and retained native handles stay on one thread.
 
 from __future__ import annotations
 
-import queue
 import multiprocessing
+import queue
 import threading
 import time
 

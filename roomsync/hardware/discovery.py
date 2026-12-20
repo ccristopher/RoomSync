@@ -13,12 +13,13 @@ import asyncio
 import json
 import logging
 import os
-from pathlib import Path
-import tempfile
-import sys
 import re
+import sys
+import tempfile
+from collections.abc import Callable
 from ipaddress import IPv4Address
-from typing import Any, Callable, Dict, Optional, Tuple, Union
+from pathlib import Path
+from typing import Any
 
 try:
     from bleak import BleakScanner
@@ -52,7 +53,7 @@ _ENV_TO_DEVICE_KEY = {
 }
 
 
-def load_saved_devices(path: Optional[Path] = None) -> Dict[str, str]:
+def load_saved_devices(path: Path | None = None) -> dict[str, str]:
     """Load optional locally saved fixture addresses from ~/.roomsync/devices.json."""
     target = DEFAULT_DEVICES_PATH if path is None else Path(path)
     try:
@@ -64,7 +65,7 @@ def load_saved_devices(path: Optional[Path] = None) -> Dict[str, str]:
     return _validate_devices(raw)
 
 
-def _validate_devices(raw: object) -> Dict[str, str]:
+def _validate_devices(raw: object) -> dict[str, str]:
     if not isinstance(raw, dict) or set(raw).difference(_ENV_TO_DEVICE_KEY.values()):
         raise ValueError("Invalid devices.json structure or unknown fixture key")
     cleaned = {}
@@ -81,7 +82,7 @@ def _validate_devices(raw: object) -> Dict[str, str]:
     return cleaned
 
 
-def save_devices(devices: Dict[str, Optional[str]], path: Optional[Path] = None) -> Path:
+def save_devices(devices: dict[str, str | None], path: Path | None = None) -> Path:
     """Atomically merge and persist non-empty fixture addresses to ~/.roomsync/devices.json."""
     target = DEFAULT_DEVICES_PATH if path is None else Path(path)
     merged = load_saved_devices(target)
@@ -105,7 +106,7 @@ def save_devices(devices: Dict[str, Optional[str]], path: Optional[Path] = None)
     return target
 
 
-def configured_address(explicit: Optional[str], env_var: str) -> Optional[str]:
+def configured_address(explicit: str | None, env_var: str) -> str | None:
     """Return normalized uppercase BLE address from CLI arg, env var, or saved devices.json."""
     raw = explicit if explicit is not None else os.environ.get(env_var)
     if not raw or not raw.strip():
@@ -116,7 +117,7 @@ def configured_address(explicit: Optional[str], env_var: str) -> Optional[str]:
     return raw.strip().upper()
 
 
-def configured_ip(explicit: Optional[str], env_var: str = ENV_H6076_IP) -> Optional[str]:
+def configured_ip(explicit: str | None, env_var: str = ENV_H6076_IP) -> str | None:
     """Return trimmed LAN IP from CLI arg, env var, or saved devices.json."""
     raw = explicit if explicit is not None else os.environ.get(env_var)
     if not raw or not raw.strip():
@@ -128,11 +129,11 @@ def configured_ip(explicit: Optional[str], env_var: str = ENV_H6076_IP) -> Optio
 
 
 async def resolve_h6076_lan_ip(
-    explicit_ip: Optional[str] = None,
+    explicit_ip: str | None = None,
     *,
     timeout: float = 2.5,
-    lan_discover: Optional[Callable[..., Any]] = None,
-) -> Optional[str]:
+    lan_discover: Callable[..., Any] | None = None,
+) -> str | None:
     """Resolve H6076 LAN IP from explicit config or strict SKU='H6076' UDP discovery."""
     target_ip = configured_ip(explicit_ip)
     if target_ip is not None:
@@ -157,9 +158,9 @@ async def resolve_h6076_lan_ip(
 
 
 async def resolve_ble_devices(
-    h6076_addr: Optional[str] = None,
-    h617a_addr: Optional[str] = None,
-    zengge_addr: Optional[str] = None,
+    h6076_addr: str | None = None,
+    h617a_addr: str | None = None,
+    zengge_addr: str | None = None,
     *,
     skip_h6076: bool = False,
     skip_h617a: bool = False,
@@ -167,10 +168,10 @@ async def resolve_ble_devices(
     scan_timeout: float = 4.0,
     scanner: Any = None,
     scan_when_configured: bool = True,
-) -> Tuple[
-    Optional[Union[str, BLEDevice]],
-    Optional[Union[str, BLEDevice]],
-    Optional[Union[str, BLEDevice]],
+) -> tuple[
+    str | BLEDevice | None,
+    str | BLEDevice | None,
+    str | BLEDevice | None,
 ]:
     """Resolve H6076, H617A, and ZENGGE BLE targets with strict exact-address priority."""
     target_h6076 = None if skip_h6076 else configured_address(h6076_addr, ENV_H6076_ADDRESS)
@@ -188,9 +189,9 @@ async def resolve_ble_devices(
     print(
         f"\n[SCAN] Scanning BLE advertisements for lighting fixtures (timeout={scan_timeout:.1f}s)...", file=sys.stderr
     )
-    found_h6076: Optional[BLEDevice] = None
-    found_h617a: Optional[BLEDevice] = None
-    found_zengge: Optional[BLEDevice] = None
+    found_h6076: BLEDevice | None = None
+    found_h617a: BLEDevice | None = None
+    found_zengge: BLEDevice | None = None
 
     def _filter(device: BLEDevice, adv: Any) -> bool:
         nonlocal found_h6076, found_h617a, found_zengge
@@ -258,10 +259,10 @@ async def resolve_ble_devices(
 async def create_concert_controller(
     dry_run: bool = False,
     h6076_transport: str = "ble",
-    h6076_address: Optional[str] = None,
-    h617a_address: Optional[str] = None,
-    zengge_address: Optional[str] = None,
-    h6076_ip: Optional[str] = None,
+    h6076_address: str | None = None,
+    h617a_address: str | None = None,
+    zengge_address: str | None = None,
+    h6076_ip: str | None = None,
     scan_timeout: float = 4.0,
     connect_timeout: float = 10.0,
     h617a_segments: bool = True,
@@ -369,7 +370,7 @@ def build_parser():
     return parser
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Scan local BLE and LAN networks and print discovered RoomSync fixtures."""
     args = build_parser().parse_args(argv)
 

@@ -6,28 +6,28 @@ frozen selected span plus the original six-second fallback. No PCM is saved.
 
 from __future__ import annotations
 
+import hashlib
+import json
+import queue
+import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
-import hashlib
-import json
 from pathlib import Path
-import queue
-import time
 
 import numpy as np
 
-from roomsync.audio.approx_alignment import RATE, HOP
+from roomsync.audio.approx_alignment import HOP, RATE
+from roomsync.audio.content_sync import POLICY as BASE_POLICY
 from roomsync.audio.content_sync import (
-    POLICY as BASE_POLICY,
+    LivePlaybackEvents,
     SessionLock,
     TimingGuard,
-    LivePlaybackEvents,
     discover_bundle,
-    validate_prior_evidence,
+    match_window,
     observed_identity,
     qpc_domain_evidence,
-    match_window,
+    validate_prior_evidence,
 )
 
 POLICY = dict(
@@ -195,13 +195,12 @@ def run(
     deadline=600.0,
     mock=False,
 ):
-    from roomsync.audio.capture_drain import EventPacketDrain
     from roomsync.audio.acquisition import MetadataMonitor
-    from roomsync.audio.loopback import process_snapshot, select_cider_tree
+    from roomsync.audio.capture_drain import EventPacketDrain
     from roomsync.audio.continuity import ProcessQpcContinuity
+    from roomsync.audio.loopback import memory, process_snapshot, select_cider_tree
     from roomsync.engine.cache import TrackIdentity
     from roomsync.engine.choreography import CiderTimelineClock
-    from roomsync.audio.loopback import memory
 
     if Path(output).exists() or not (0 < max_wait <= 600 and 0 < deadline <= 900):
         raise ValueError("fresh_output_and_bounded_deadlines_required")

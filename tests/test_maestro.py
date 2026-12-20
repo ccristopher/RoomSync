@@ -12,10 +12,10 @@ from __future__ import annotations
 import asyncio
 import json
 import math
-from pathlib import Path
 import tempfile
 import unittest
-from typing import List, Tuple
+from pathlib import Path
+
 import numpy as np
 from roomsync.audio.approx_alignment import fingerprint
 from roomsync.audio.approx_generation import (
@@ -24,8 +24,34 @@ from roomsync.audio.approx_generation import (
     load_bundle,
     store_bundle,
 )
+from roomsync.audio.feature_recorder import SongFeatureProfile
+from roomsync.audio.provisional_playback import ProvisionalCache, validate_reference
+from roomsync.audio.rhythm_analyzer import RhythmProfile
+from roomsync.audio.rich_feature_recorder import RichFeatureProfile
 from roomsync.engine.cache import TrackIdentity
 from roomsync.engine.choreography import ChoreographyPlayer, SimulatedClock
+from roomsync.engine.effects import (
+    EFFECT_CASCADE,
+    EFFECT_IMPACT,
+    EFFECT_PULSE,
+    EFFECT_RISER,
+    EFFECT_TWINKLE,
+    ActiveCascadeEffect,
+    ActiveImpactEffect,
+    ActivePulseEffect,
+    ActiveRiserEffect,
+    ActiveTwinkleEffect,
+    EffectConfig,
+    create_active_effect,
+)
+from roomsync.engine.score_preview import build_score_preview
+from roomsync.engine.show_model import (
+    ChoreographyCue,
+    ChoreographyTimeline,
+    DeviceLightingTarget,
+)
+from roomsync.engine.spatial import strip_effect_frame
+from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
 from roomsync.maestro import (
     ColorStoryEngine,
     MaestroConcertGenerator,
@@ -36,32 +62,6 @@ from roomsync.maestro import (
     oklch_to_rgb,
     rgb_to_oklch,
 )
-from roomsync.engine.effects import (
-    ActiveCascadeEffect,
-    ActiveImpactEffect,
-    ActivePulseEffect,
-    ActiveRiserEffect,
-    ActiveTwinkleEffect,
-    EFFECT_CASCADE,
-    EFFECT_IMPACT,
-    EFFECT_PULSE,
-    EFFECT_RISER,
-    EFFECT_TWINKLE,
-    EffectConfig,
-    create_active_effect,
-)
-from roomsync.audio.feature_recorder import SongFeatureProfile
-from roomsync.audio.provisional_playback import ProvisionalCache, validate_reference
-from roomsync.audio.rhythm_analyzer import RhythmProfile
-from roomsync.audio.rich_feature_recorder import RichFeatureProfile
-from roomsync.engine.score_preview import build_score_preview
-from roomsync.engine.show_model import (
-    ChoreographyCue,
-    ChoreographyTimeline,
-    DeviceLightingTarget,
-)
-from roomsync.engine.spatial import strip_effect_frame
-from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,7 +75,7 @@ REAL_SONGS = [
 ]
 
 
-def _assert_valid_strip_masks(masks: List[Tuple[Tuple[int, int, int], int]], max_mask: int = 0x7FFF) -> None:
+def _assert_valid_strip_masks(masks: list[tuple[tuple[int, int, int], int]], max_mask: int = 0x7FFF) -> None:
     assert 1 <= len(masks) <= 3, f"Expected 1..3 mask groups, got {len(masks)}"
     seen = 0
     for rgb, m in masks:
@@ -85,9 +85,7 @@ def _assert_valid_strip_masks(masks: List[Tuple[Tuple[int, int, int], int]], max
         seen |= m
 
 
-# ---------------------------------------------------------------------------
 # 1. Runtime Engine Upgrades (Smooth Brightness, Sculpted Segments, New Effects)
-# ---------------------------------------------------------------------------
 
 
 class TestRuntimeEngineUpgrades(unittest.TestCase):
@@ -150,7 +148,7 @@ class TestRuntimeEngineUpgrades(unittest.TestCase):
         )
         tl2 = ChoreographyTimeline(title="SmoothPlayer", duration_s=5.0, cues=[c0, c_fade])
 
-        async def _run() -> List[int]:
+        async def _run() -> list[int]:
             h6 = MockUnifiedLight("Govee H6076 Floor Lamp", "LAN", short_name="H6076", sim_latency_ms=0.0)
             h1 = MockUnifiedLight("Govee H617A LED Strip", "BLE", short_name="H617A", sim_latency_ms=0.0)
             zg = MockUnifiedLight("ZENGGE Sunset Projector", "BLE", short_name="ZENGGE", sim_latency_ms=0.0)
@@ -158,7 +156,7 @@ class TestRuntimeEngineUpgrades(unittest.TestCase):
             await ctrl.connect_all()
             clk = SimulatedClock(0.0)
             player = ChoreographyPlayer(tl2, ctrl, clock=clk, transition_hz=10.0)
-            seen_bri: List[int] = []
+            seen_bri: list[int] = []
             for k in range(20):
                 t_now = k * 0.25
                 clk.set_time(t_now)
@@ -297,9 +295,7 @@ class TestRuntimeEngineUpgrades(unittest.TestCase):
         _assert_valid_strip_masks(tm)
 
 
-# ---------------------------------------------------------------------------
 # 2. OKLCH Color Story Engine & Full-Spectrum ZENGGE Policy
-# ---------------------------------------------------------------------------
 
 
 class TestOKLCHColorStoryEngine(unittest.TestCase):
@@ -396,9 +392,7 @@ class TestOKLCHColorStoryEngine(unittest.TestCase):
         self.assertEqual(st_muq.name, "Dynamic Procedural (Test)")
 
 
-# ---------------------------------------------------------------------------
 # 3. Analyzer, Structure & Maestro vs V5 Real-Song Verification
-# ---------------------------------------------------------------------------
 
 
 class TestMaestroRealSongsAndBenchmark(unittest.TestCase):
@@ -552,9 +546,7 @@ class TestMaestroRealSongsAndBenchmark(unittest.TestCase):
         )
 
 
-# ---------------------------------------------------------------------------
 # 4. Director V6 & Autopilot / ProvisionalCache Integration
-# ---------------------------------------------------------------------------
 
 
 class TestMaestroAndAutopilotIntegration(unittest.TestCase):

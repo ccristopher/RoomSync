@@ -2,33 +2,24 @@
 
 from __future__ import annotations
 
-import unittest
-import sys
-import roomsync.engine.show_model as show_model
-import roomsync.engine.choreography as choreography
 import json
+import sys
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
-from roomsync.engine.choreography import ChoreographyTimeline
-from roomsync.maestro import generate_concert_show
+from unittest.mock import AsyncMock, Mock, patch
+
+import roomsync.engine.choreography as choreography
+import roomsync.engine.show_model as show_model
 from roomsync.audio.feature_recorder import SongFeatureProfile
 from roomsync.audio.rhythm_analyzer import RhythmProfile
 from roomsync.audio.rich_feature_recorder import RichFeatureProfile
-from roomsync.engine.score_preview import ScorePreviewCache, build_score_preview
 from roomsync.desktop.state_api import collect
-from unittest.mock import AsyncMock
 from roomsync.engine.autopilot import Autopilot
+from roomsync.engine.choreography import ChoreographyTimeline
+from roomsync.engine.score_preview import ScorePreviewCache, build_score_preview
 from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
-
-# --- test_show_model ---
-
-"""
-tests.test_show_model
-~~~~~~~~~~~~~~~~~~~~~
-Tests for the extracted show_model module and its compatibility re-exports
-in roomsync.engine.choreography.
-"""
+from roomsync.maestro import generate_concert_show
 
 
 class TestShowModelExtraction(unittest.TestCase):
@@ -127,11 +118,6 @@ class TestShowModelExtraction(unittest.TestCase):
         self.assertEqual(res.returncode, 0, f"Choreography leaked into effects: {res.stdout} {res.stderr}")
 
 
-# --- test_score_preview ---
-
-"""Score observations only: Maestro show data, no player or lighting commands."""
-
-
 ROOT = Path(__file__).resolve().parents[1]
 _CACHED_DICT = None
 
@@ -147,8 +133,8 @@ def load():
 
 
 def snapshot():
-    from roomsync.engine.autopilot import Autopilot
     from roomsync.audio.cider import CiderTrack
+    from roomsync.engine.autopilot import Autopilot
     from roomsync.hardware.unified import UnifiedLightingController
 
     timeline = load()
@@ -236,11 +222,6 @@ class ScorePreviewTests(unittest.TestCase):
         self.assertEqual(len(state["show"]["score_preview"]["samples"]), 120)
         self.assertEqual(state["show"]["score_preview"]["duration_s"], state["playback"]["duration_s"])
         json.dumps(state, allow_nan=False)
-
-
-# --- test_segment_output ---
-
-"""Segment observations use mocked adapters; no hardware or Cider."""
 
 
 class Cache:

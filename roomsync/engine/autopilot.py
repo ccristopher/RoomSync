@@ -9,27 +9,27 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from collections import deque
-from dataclasses import asdict
 import json
 import logging
 import math
 import os
-from pathlib import Path
 import threading
 import time
+from collections import deque
+from dataclasses import asdict
+from pathlib import Path
 
-from roomsync.engine.ambient import AmbientScene, FALLBACK, PaletteLoader
-from roomsync.engine.cache import ShowCache, TrackIdentity
-from roomsync.engine.choreography import ChoreographyPlayer, CiderTimelineClock
 from roomsync.audio.cider import AnimatedArtworkResolver, CiderClient
-from roomsync.hardware.discovery import create_concert_controller
+from roomsync.engine.ambient import FALLBACK, AmbientScene, PaletteLoader
+from roomsync.engine.cache import ShowCache, TrackIdentity
+from roomsync.engine.chill import ChillPolicy
+from roomsync.engine.choreography import ChoreographyPlayer, CiderTimelineClock
+from roomsync.engine.console import ConsoleReporter
 from roomsync.engine.fixture_lifecycle import FixtureConnectionManager
+from roomsync.engine.power_control import PowerGate, StaleOutput, scale_brightness
+from roomsync.hardware.discovery import create_concert_controller
 from roomsync.hardware.lock import InstanceLock, hardware_session  # noqa: F401 (re-exported)
 from roomsync.hardware.unified import UnifiedLightingController
-from roomsync.engine.console import ConsoleReporter
-from roomsync.engine.power_control import PowerGate, StaleOutput, scale_brightness
-from roomsync.engine.chill import ChillPolicy
 
 ROOT = Path(__file__).resolve().parents[2]
 logger = logging.getLogger(__name__)

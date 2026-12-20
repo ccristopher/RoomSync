@@ -1,6 +1,4 @@
 """
-roomsync.audio.rich_feature_recorder
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Rich Audio Feature Extraction & Profiling.
 
 Provides:
@@ -25,14 +23,14 @@ DRM Compliance Notice:
 
 from __future__ import annotations
 
-from collections import deque
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
 import json
 import logging
 import math
+from collections import deque
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import numpy as np
 
@@ -71,9 +69,7 @@ MEL_BAND_NAMES = [
 ]
 
 
-# ---------------------------------------------------------------------------
 # Data Models: Rich Audio Features & Profile
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -84,8 +80,8 @@ class RichAudioFeatures:
     peak: float
     spectral_flux: float
     chroma_flux: float
-    chroma: List[float]  # 12 pitch classes (L2 normalized)
-    mel_bands: List[float]  # 8 perceptual frequency bands (normalized)
+    chroma: list[float]  # 12 pitch classes (L2 normalized)
+    mel_bands: list[float]  # 8 perceptual frequency bands (normalized)
 
 
 @dataclass
@@ -101,11 +97,11 @@ class RichFeatureProfile:
     title: str = ""
     artist: str = ""
     album: str = ""
-    track_id: Optional[str] = None
+    track_id: str | None = None
     cider_identifier: str = ""
     duration_s: float = 0.0
-    bpm: Optional[int] = None
-    key: Optional[str] = None
+    bpm: int | None = None
+    key: str | None = None
     sample_rate_hz: int = DEFAULT_SAMPLE_RATE_HZ
     time_step_s: float = DEFAULT_TIME_STEP_S
     n_fft: int = DEFAULT_N_FFT
@@ -115,21 +111,21 @@ class RichFeatureProfile:
     coverage_pct: float = 0.0
     max_interior_gap_s: float = 0.0
 
-    times: List[float] = field(default_factory=list)
-    rms: List[float] = field(default_factory=list)
-    peak: List[float] = field(default_factory=list)
-    spectral_flux: List[float] = field(default_factory=list)
-    chroma_flux: List[float] = field(default_factory=list)
+    times: list[float] = field(default_factory=list)
+    rms: list[float] = field(default_factory=list)
+    peak: list[float] = field(default_factory=list)
+    spectral_flux: list[float] = field(default_factory=list)
+    chroma_flux: list[float] = field(default_factory=list)
     # Chroma: list of 12-element lists per frame
-    chroma: List[List[float]] = field(default_factory=list)
+    chroma: list[list[float]] = field(default_factory=list)
     # Mel bands: list of 8-element lists per frame
-    mel_bands: List[List[float]] = field(default_factory=list)
-    valid: List[bool] = field(default_factory=list)
-    integrity: Dict[str, Any] = field(default_factory=dict)
-    observed: List[bool] = field(default_factory=list)
+    mel_bands: list[list[float]] = field(default_factory=list)
+    valid: list[bool] = field(default_factory=list)
+    integrity: dict[str, Any] = field(default_factory=dict)
+    observed: list[bool] = field(default_factory=list)
 
     @property
-    def frame_states(self) -> List[str]:
+    def frame_states(self) -> list[str]:
         return [
             "valid" if v else "missing" if i < len(self.observed) and self.observed[i] else "unobserved"
             for i, v in enumerate(self.valid)
@@ -137,7 +133,7 @@ class RichFeatureProfile:
 
     def __post_init__(self) -> None:
         if not self.created_at:
-            self.created_at = datetime.now(timezone.utc).isoformat()
+            self.created_at = datetime.now(UTC).isoformat()
         if self.duration_s > 0 and not self.times and self.time_step_s > 0:
             self._init_grid(self.duration_s)
 
@@ -188,7 +184,7 @@ class RichFeatureProfile:
     def recorded_frames(self) -> int:
         return sum(1 for v in self.valid if v)
 
-    def compute_completeness(self) -> Tuple[float, float, bool]:
+    def compute_completeness(self) -> tuple[float, float, bool]:
         report = self.validate_completeness()
         self.coverage_pct = round(report.coverage_pct, 2)
         self.max_interior_gap_s = round(
@@ -220,7 +216,7 @@ class RichFeatureProfile:
             return np.zeros((0, self.n_mels), dtype=np.float32)
         return np.array(self.mel_bands, dtype=np.float32)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert profile to serializable JSON dictionary with compact rounded floats."""
         self.compute_completeness()
         return {
@@ -258,7 +254,7 @@ class RichFeatureProfile:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> RichFeatureProfile:
+    def from_dict(cls, data: dict[str, Any]) -> RichFeatureProfile:
         """Reconstruct profile from JSON dictionary."""
         meta = data.get("metadata", {})
         channels = data.get("channels") or data.get("features", {})
@@ -267,7 +263,7 @@ class RichFeatureProfile:
         album = data.get("album") or meta.get("album", "")
         duration_s = float(data.get("duration_s") or meta.get("duration_sec", 0.0))
 
-        def _get_float_list(key: str) -> List[float]:
+        def _get_float_list(key: str) -> list[float]:
             raw = channels.get(key, [])
             return [float(x) for x in raw]
 
@@ -336,7 +332,7 @@ class RichFeatureProfile:
     def load_json(cls, path: Path | str) -> RichFeatureProfile:
         """Load profile from JSON file."""
         target_path = Path(path)
-        with open(target_path, "r", encoding="utf-8") as f:
+        with open(target_path, encoding="utf-8") as f:
             data = json.load(f)
         return cls.from_dict(data)
 
@@ -370,9 +366,7 @@ class RichFeatureProfile:
         return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
 # Rich Audio Feature Extractor (In-Memory DSP)
-# ---------------------------------------------------------------------------
 
 
 class RichAudioFeatureExtractor:
@@ -466,7 +460,7 @@ class RichAudioFeatureExtractor:
         self._prev_spec.fill(0.0)
         self._prev_chroma.fill(0.0)
 
-    def process(self, samples_window: np.ndarray | List[float]) -> RichAudioFeatures:
+    def process(self, samples_window: np.ndarray | list[float]) -> RichAudioFeatures:
         """
         Process a window of audio samples (typically n_fft samples, or padded/truncated).
         Returns extracted RichAudioFeatures.
@@ -538,9 +532,7 @@ class RichAudioFeatureExtractor:
         )
 
 
-# ---------------------------------------------------------------------------
 # Rich Feature Recorder Engine
-# ---------------------------------------------------------------------------
 
 
 class RichFeatureRecorder:
@@ -554,8 +546,8 @@ class RichFeatureRecorder:
 
     def __init__(
         self,
-        cider_client: Optional[CiderClient] = None,
-        wasapi_capture: Optional[WasapiLoopbackCapture] = None,
+        cider_client: CiderClient | None = None,
+        wasapi_capture: WasapiLoopbackCapture | None = None,
         time_step_s: float = DEFAULT_TIME_STEP_S,
         output_dir: Path | str = DEFAULT_PROFILES_DIR,
         n_fft: int = DEFAULT_N_FFT,
@@ -569,11 +561,11 @@ class RichFeatureRecorder:
         self.n_mels = n_mels
 
         self.extrapolator = CiderPlaybackExtrapolator(seek_threshold_s=0.5)
-        self.feature_extractor: Optional[RichAudioFeatureExtractor] = None
+        self.feature_extractor: RichAudioFeatureExtractor | None = None
 
-        self.current_profile: Optional[RichFeatureProfile] = None
-        self.saved_profiles: Dict[str, RichFeatureProfile] = {}
-        self._last_track_identifier: Optional[str] = None
+        self.current_profile: RichFeatureProfile | None = None
+        self.saved_profiles: dict[str, RichFeatureProfile] = {}
+        self._last_track_identifier: str | None = None
         self._is_recording = False
         self._total_packets_processed = 0
 
@@ -637,9 +629,7 @@ class RichFeatureRecorder:
         logger.info("Initialized rich feature profile for '%s' (duration: %.1fs)", track.title, dur_s)
 
 
-# ---------------------------------------------------------------------------
 # Synthetic Profile Generator (For Offline Testing & Benchmarking)
-# ---------------------------------------------------------------------------
 
 
 def generate_synthetic_rich_profile(

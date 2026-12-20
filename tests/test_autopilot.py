@@ -1,59 +1,48 @@
 """RoomSync autopilot tests."""
 
 from __future__ import annotations
-import sys
+
 import asyncio
-from dataclasses import replace
 import io
 import json
-from pathlib import Path
+import queue
 import tempfile
+import threading
 import time
 import unittest
 import uuid
-from unittest.mock import patch
-from roomsync.engine.ambient import AmbientScene, FALLBACK, PaletteLoader, extract_palette
-from roomsync.engine.autopilot import Autopilot, InstanceLock, automatic_acquisition_allowed
-from roomsync.engine.cache import ShowCache, TrackIdentity, digest
-from roomsync.engine.choreography import ChoreographyPlayer, CiderTimelineClock
+from array import array
+from concurrent.futures import Future
+from copy import deepcopy
+from dataclasses import asdict, replace
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+from roomsync.audio.acquisition import Observation
+from roomsync.audio.auto_generation import AutomaticGeneration
 from roomsync.audio.capture import AudioPacket
 from roomsync.audio.capture_timeline import SampleTimeline
+from roomsync.audio.cider import CiderClient
+from roomsync.audio.content_sync import ContentClock, TimingGuard
+from roomsync.audio.continuity import ProcessAudioPacket, ProcessSource
 from roomsync.audio.feature_recorder import SongFeatureProfile
 from roomsync.audio.loopback import Process, ProcessLoopbackCapture, select_cider_audio, select_cider_tree
-from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
-from unittest.mock import Mock
-from roomsync.audio.auto_generation import AutomaticGeneration
 from roomsync.audio.provisional_playback import ProvisionalCache
 from roomsync.desktop.state_api import collect
-from tests import test_controls as modes
-from tests.test_generation import completed, fake_analyzer
-from roomsync.engine.choreography import ChoreographyTimeline
-from copy import deepcopy
-from dataclasses import asdict
+from roomsync.engine.ambient import FALLBACK, AmbientScene, PaletteLoader, extract_palette
+from roomsync.engine.autopilot import Autopilot, InstanceLock, async_main, automatic_acquisition_allowed
+from roomsync.engine.cache import ShowCache, TrackIdentity, digest
+from roomsync.engine.choreography import ChoreographyPlayer, ChoreographyTimeline, CiderTimelineClock
 from roomsync.engine.console import ConsoleReporter
-from roomsync.audio.content_sync import TimingGuard
-from roomsync.audio.acquisition import Observation
+from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
+
 from tests import test_content_sync as fixtures
-from concurrent.futures import Future
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
-from roomsync.engine.autopilot import async_main
-from roomsync.audio.content_sync import ContentClock
-from array import array
-import queue
-import threading
-from roomsync.audio.cider import CiderClient
-from roomsync.audio.continuity import ProcessAudioPacket, ProcessSource
 from tests import test_content_sync as provisional_sync
-from tests.test_generation import track as gen_track
-
+from tests import test_controls as modes
 from tests.fixtures import show, track
-
-pause = sys.modules[__name__]
-
-# --- test_autopilot_cache ---
-
-"""Deterministic Autopilot simulations. No Cider, audio hardware or BLE access."""
+from tests.test_generation import completed, fake_analyzer
+from tests.test_generation import track as gen_track
 
 
 def image_bytes(colors):
@@ -535,11 +524,6 @@ class AutopilotTests(unittest.IsolatedAsyncioTestCase):
                 self.fail("A second owner acquired the same fixture lock")
 
 
-# --- test_autopilot_control ---
-
-"""control integration: mocked API, authored audio; no hardware."""
-
-
 class Commands(unittest.IsolatedAsyncioTestCase):
     asyncSetUp = modes.Commands.asyncSetUp
     asyncTearDown = modes.Commands.asyncTearDown
@@ -712,11 +696,6 @@ class LazyStartup(unittest.IsolatedAsyncioTestCase):
             finally:
                 owner.closed = True
                 await worker
-
-
-# --- test_autopilot_counter_recovery ---
-
-"""Recover playlist-navigation counter stalls with fresh content ownership."""
 
 
 class GuardedSession(fixtures.FakeSession):
@@ -927,11 +906,6 @@ class RecoveryMessages(unittest.TestCase):
         self.assertTrue(any("Audio capture stream recovered" in line for line in lines))
 
 
-# --- test_autopilot_mid_song_startup ---
-
-"""Desktop startup and enabling select existing shows without song navigation."""
-
-
 class MidSongStartup(unittest.IsolatedAsyncioTestCase):
     setUpClass = classmethod(fixtures.Lifecycle.setUpClass.__func__)
     asyncSetUp = fixtures.Lifecycle.asyncSetUp
@@ -1003,11 +977,6 @@ class MidSongStartup(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(self.runner.player)
         self.assertEqual(self.runner.player._last_cue_idx, 1)
         self.assertEqual(list(self.runner.cue_callbacks), [])
-
-
-# --- test_autopilot_pause_resume ---
-
-"""Provisional pause regressions; no audio, Cider transport, or BLE access."""
 
 
 class ContentFreeze(unittest.TestCase):
@@ -1143,17 +1112,12 @@ class PauseResume(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.runner.client.mock_calls, [])
 
 
-# --- test_autopilot_paused_seek ---
-
-"""Intentional seeks must start a new cue traversal, without reusing a lock."""
-
-
 class PausedSeek(unittest.IsolatedAsyncioTestCase):
     setUpClass = classmethod(fixtures.Lifecycle.setUpClass.__func__)
-    asyncSetUp = pause.PauseResume.asyncSetUp
-    asyncTearDown = pause.PauseResume.asyncTearDown
+    asyncSetUp = PauseResume.asyncSetUp
+    asyncTearDown = PauseResume.asyncTearDown
     observe = fixtures.Lifecycle.observe
-    start_locked = pause.PauseResume.start_locked
+    start_locked = PauseResume.start_locked
 
     async def paused(self, position):
         await self.observe(track_id="provisional", duration_ms=20000, current_time_s=position, state="paused")
@@ -1319,11 +1283,6 @@ class PausedSeek(unittest.IsolatedAsyncioTestCase):
             self.assertIs(self.runner.player, player)
             self.assertEqual(player._last_cue_idx, index)
         self.assertEqual(list(self.runner.cue_callbacks), [])
-
-
-# --- test_seamless_experience ---
-
-"""Regression tests for seamless startup, playback reliability, and live generation hot-swap."""
 
 
 class SeamlessCiderParsingTests(unittest.TestCase):

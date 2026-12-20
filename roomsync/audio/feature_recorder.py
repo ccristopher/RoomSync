@@ -1,6 +1,4 @@
 """
-roomsync.audio.feature_recorder
-~~~~~~~~~~~~~~~~~~~~~~~~~
 Audio Feature Recorder for Musical Event Analysis.
 
 Provides:
@@ -24,13 +22,13 @@ System Audio Notice:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
 import json
 import logging
 import math
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from roomsync.audio.capture import (
     AudioFeatureExtractor,
@@ -49,9 +47,7 @@ MAX_PERMISSIBLE_INTERIOR_GAP_S = 0.0
 DEFAULT_PROFILES_DIR = Path("features")
 
 
-# ---------------------------------------------------------------------------
 # Validation Errors & Reports
-# ---------------------------------------------------------------------------
 
 
 class ProfileValidationError(ValueError):
@@ -79,15 +75,15 @@ class ProfileValidationReport:
     total_frames: int
     leading_void_s: float
     trailing_void_s: float
-    missing_regions: List[Tuple[float, float]] = field(default_factory=list)
-    suspicious_gaps: List[Tuple[float, float, float]] = field(default_factory=list)
-    reasons: List[str] = field(default_factory=list)
+    missing_regions: list[tuple[float, float]] = field(default_factory=list)
+    suspicious_gaps: list[tuple[float, float, float]] = field(default_factory=list)
+    reasons: list[str] = field(default_factory=list)
 
     usable_duration_s: float = 0.0
-    track_id: Optional[str] = None
+    track_id: str | None = None
     alignment: Any = "unknown"
-    warnings: List[str] = field(default_factory=list)
-    frame_states: Dict[str, int] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    frame_states: dict[str, int] = field(default_factory=dict)
     full_song_suitable: bool = False
 
     def summary(self) -> str:
@@ -122,9 +118,7 @@ class ProfileValidationReport:
         return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
 # Data Models: Song Feature Profile
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -140,11 +134,11 @@ class SongFeatureProfile:
     title: str = ""
     artist: str = ""
     album: str = ""
-    track_id: Optional[str] = None
+    track_id: str | None = None
     cider_identifier: str = ""
     duration_s: float = 0.0
-    bpm: Optional[int] = None
-    key: Optional[str] = None
+    bpm: int | None = None
+    key: str | None = None
     sample_rate_hz: int = DEFAULT_SAMPLE_RATE_HZ
     time_step_s: float = DEFAULT_TIME_STEP_S
     created_at: str = ""
@@ -152,18 +146,18 @@ class SongFeatureProfile:
     coverage_pct: float = 0.0
     max_interior_gap_s: float = 0.0
 
-    times: List[float] = field(default_factory=list)
-    rms: List[float] = field(default_factory=list)
-    bass: List[float] = field(default_factory=list)
-    mid: List[float] = field(default_factory=list)
-    high: List[float] = field(default_factory=list)
-    peak: List[float] = field(default_factory=list)
-    valid: List[bool] = field(default_factory=list)
-    integrity: Dict[str, Any] = field(default_factory=dict)
-    observed: List[bool] = field(default_factory=list)
+    times: list[float] = field(default_factory=list)
+    rms: list[float] = field(default_factory=list)
+    bass: list[float] = field(default_factory=list)
+    mid: list[float] = field(default_factory=list)
+    high: list[float] = field(default_factory=list)
+    peak: list[float] = field(default_factory=list)
+    valid: list[bool] = field(default_factory=list)
+    integrity: dict[str, Any] = field(default_factory=dict)
+    observed: list[bool] = field(default_factory=list)
 
     @property
-    def frame_states(self) -> List[str]:
+    def frame_states(self) -> list[str]:
         return [
             "valid" if v else "missing" if i < len(self.observed) and self.observed[i] else "unobserved"
             for i, v in enumerate(self.valid)
@@ -171,7 +165,7 @@ class SongFeatureProfile:
 
     def __post_init__(self) -> None:
         if not self.created_at:
-            self.created_at = datetime.now(timezone.utc).isoformat()
+            self.created_at = datetime.now(UTC).isoformat()
         if self.duration_s > 0 and not self.times and self.time_step_s > 0:
             self._init_grid(self.duration_s)
 
@@ -223,7 +217,7 @@ class SongFeatureProfile:
 
         return bin_idx
 
-    def compute_completeness(self) -> Tuple[float, float, bool]:
+    def compute_completeness(self) -> tuple[float, float, bool]:
         report = self.validate_completeness()
         self.coverage_pct = round(report.coverage_pct, 2)
         self.max_interior_gap_s = round(
@@ -243,7 +237,7 @@ class SongFeatureProfile:
 
         return validate_profile(self, min_coverage_pct, max_gap_s, max_trailing_void_s, max_leading_void_s)
 
-    def compute_derived_signals(self) -> Dict[str, List[float]]:
+    def compute_derived_signals(self) -> dict[str, list[float]]:
         """
         Compute first-order difference and novelty signals across time.
 
@@ -291,7 +285,7 @@ class SongFeatureProfile:
             "energy_flux": energy_flux,
         }
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert profile to serializable JSON dictionary with compact rounded floats."""
         self.compute_completeness()
         return {
@@ -326,7 +320,7 @@ class SongFeatureProfile:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> SongFeatureProfile:
+    def from_dict(cls, data: dict[str, Any]) -> SongFeatureProfile:
         """Reconstruct profile from JSON dictionary."""
         meta = data.get("metadata", {})
         channels = data.get("channels") or data.get("features", {})
@@ -335,7 +329,7 @@ class SongFeatureProfile:
         album = data.get("album") or meta.get("album", "")
         duration_s = float(data.get("duration_s") or meta.get("duration_sec", 0.0))
 
-        def _get_list(key: str) -> List[float]:
+        def _get_list(key: str) -> list[float]:
             raw = channels.get(key, [])
             if isinstance(raw, dict):
                 return [float(x) for x in raw.get("values", [])]
@@ -401,7 +395,7 @@ class SongFeatureProfile:
     def load_json(cls, path: Path | str) -> SongFeatureProfile:
         """Load profile from JSON file."""
         target_path = Path(path)
-        with open(target_path, "r", encoding="utf-8") as f:
+        with open(target_path, encoding="utf-8") as f:
             data = json.load(f)
         return cls.from_dict(data)
 
@@ -434,12 +428,12 @@ def validate_profile_consistency(
     profile: SongFeatureProfile,
     rich_profile: Any,
     max_duration_delta_s: float = 2.0,
-) -> Tuple[bool, List[str]]:
+) -> tuple[bool, list[str]]:
     """
     Validate that a 3-band feature profile and rich harmonic profile match in
     identity (artist, title) and duration before structural fusion.
     """
-    mismatches: List[str] = []
+    mismatches: list[str] = []
     other_id = getattr(rich_profile, "track_id", None) or getattr(rich_profile, "integrity", {}).get("track_id")
     if profile.track_id and other_id and profile.track_id != other_id:
         mismatches.append("Catalog track ID mismatch between analysis inputs.")
@@ -471,9 +465,7 @@ def validate_profile_consistency(
     return (len(mismatches) == 0, mismatches)
 
 
-# ---------------------------------------------------------------------------
 # Feature Recorder Engine
-# ---------------------------------------------------------------------------
 
 
 class SongFeatureRecorder:
@@ -484,8 +476,8 @@ class SongFeatureRecorder:
 
     def __init__(
         self,
-        cider_client: Optional[CiderClient] = None,
-        wasapi_capture: Optional[WasapiLoopbackCapture] = None,
+        cider_client: CiderClient | None = None,
+        wasapi_capture: WasapiLoopbackCapture | None = None,
         time_step_s: float = DEFAULT_TIME_STEP_S,
         output_dir: Path | str = DEFAULT_PROFILES_DIR,
     ) -> None:
@@ -494,11 +486,11 @@ class SongFeatureRecorder:
         self.time_step_s = time_step_s
         self.output_dir = Path(output_dir)
         self.extrapolator = CiderPlaybackExtrapolator(seek_threshold_s=0.5)
-        self.feature_extractor: Optional[AudioFeatureExtractor] = None
+        self.feature_extractor: AudioFeatureExtractor | None = None
 
-        self.current_profile: Optional[SongFeatureProfile] = None
-        self.saved_profiles: Dict[str, SongFeatureProfile] = {}
-        self._last_track_identifier: Optional[str] = None
+        self.current_profile: SongFeatureProfile | None = None
+        self.saved_profiles: dict[str, SongFeatureProfile] = {}
+        self._last_track_identifier: str | None = None
         self._is_recording = False
         self._total_packets_processed = 0
 
@@ -545,9 +537,7 @@ class SongFeatureRecorder:
         logger.info("Initialized feature profile for '%s' (duration: %.1fs)", track.title, dur_s)
 
 
-# ---------------------------------------------------------------------------
 # Synthetic Profile Generator (For Offline Testing & Benchmarking)
-# ---------------------------------------------------------------------------
 
 
 def generate_synthetic_profile(
@@ -560,7 +550,7 @@ def generate_synthetic_profile(
     drop_start_s: float = 20.0,
     drop_duration_s: float = 10.0,
     breakdown_start_s: float = 35.0,
-    accent_timestamps: Optional[List[float]] = None,
+    accent_timestamps: list[float] | None = None,
 ) -> SongFeatureProfile:
     """
     Generate a mathematically well-defined synthetic SongFeatureProfile

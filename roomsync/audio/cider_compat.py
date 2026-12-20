@@ -7,20 +7,19 @@ Consumers must still check their own recording boundary. No PCM is inspected or
 repaired here and no Cider setting or transport command is written.
 """
 
-from collections import deque
 import ctypes
 import hashlib
 import json
 import os
-from pathlib import Path
 import threading
 import time
 import urllib.request
+from collections import deque
+from pathlib import Path
 
 from roomsync.audio.cider import CiderClient, _configured_tokens
 from roomsync.audio.content_sync import LivePlaybackEvents
 from roomsync.audio.loopback import find_cider_root
-
 
 KNOWN_SPA_SHA256 = "1b634b092c7bf24a9f523f192221c0a04b9f30de9413398f64c29ed9da5d713f"
 COMPLETION = "roomsync.ciderNonoverlapCompletion"

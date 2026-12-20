@@ -3,60 +3,38 @@
 from __future__ import annotations
 
 import unittest
+from copy import deepcopy
+from unittest.mock import AsyncMock, Mock
+
+from roomsync.desktop.state_api import collect
+from roomsync.engine.autopilot import Autopilot
 from roomsync.engine.choreography import (
+    ROLE_ACCENT_MOVEMENT,
+    ROLE_BACKGROUND_SCENE,
+    ROLE_PRIMARY_ATMOSPHERE,
+    AccentConfig,
     ChoreographyCue,
     ChoreographyPlayer,
     ChoreographyTimeline,
     DeviceLightingTarget,
     SimulatedClock,
+    generate_contrast_accent,
 )
 from roomsync.engine.effects import (
-    EffectConfig,
+    STARLIGHT_PALETTE,
     ActiveBloomEffect,
     ActiveImpactEffect,
     ActiveSweepEffect,
+    EffectConfig,
+    EffectFrame,
     create_active_effect,
-    STARLIGHT_PALETTE,
     parse_color,
 )
-from roomsync.hardware.unified import UnifiedLightingController, MockUnifiedLight
-from roomsync.engine.choreography import (
-    AccentConfig,
-    ROLE_PRIMARY_ATMOSPHERE,
-    ROLE_ACCENT_MOVEMENT,
-    ROLE_BACKGROUND_SCENE,
-    generate_contrast_accent,
-)
-from copy import deepcopy
-from unittest.mock import AsyncMock, Mock
-from roomsync.engine.spatial import strip_effect_frame, STRIP_MASK
-from roomsync.engine.effects import EffectFrame
-from roomsync.engine.autopilot import Autopilot
-from roomsync.desktop.state_api import collect
+from roomsync.engine.spatial import STRIP_MASK, strip_effect_frame
 from roomsync.hardware.discovery import create_concert_controller
+from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
+
 from tests.fixtures import track
-
-# --- test_effects ---
-
-"""
-tests.test_effects
-~~~~~~~~~~~~~~~~~~
-Unit tests for expressive concert lighting effects.
-
-Covers:
-  1. EffectConfig serialization, deserialization, parameters, and color parsing.
-  2. ChoreographyCue effect integration, cue.is_effect, and overlay skipping on scene reconstruction.
-  3. Effect 1: Atmospheric Bloom (attack, hold, release, complementary 3-device coordination, 100% restoration).
-  4. Effect 2: Impact / Blackout (blackout dip, sharp coordinated surge, hold, decay, and A-marker compatibility).
-  5. Effect 3: Vertical Color Sweep (up/down traveling wave across H6076's 7 segments, mask dispatch, baseline isolation).
-  6. Effect 4: Twinkle / Starlight ✨ (deterministic seeded timing, organic envelope, curated starlight palette, restoration).
-  7. ChoreographyPlayer integration:
-     - Pause & resume without phantom frames
-     - Forward & backward seeking with clean effect cancellation and scene reconstruction
-     - Interruption & preemption on overlapping devices
-     - Coexistence with gradual base scene transitions
-     - Clean shutdown and non-overlapping dispatches
-"""
 
 
 class TestEffectConfigAndDataModels(unittest.TestCase):
@@ -729,32 +707,6 @@ class TestImpactPresetsAndTimingAlignment(unittest.TestCase):
         self.assertEqual(f_hit.whole_device_colors["h617a"], (255, 255, 255))
 
 
-# --- test_accent_effect ---
-
-"""
-tests.test_accent_effect
-~~~~~~~~~~~~~~~~~~~~~~~~
-Unit tests for Musical Accent Visibility & Impact.
-
-Verifies:
-  1. AccentConfig data model, serialization round-trip, and parameter clamping.
-  2. ChoreographyCue.is_accent detection across cue_type, accent_config, and labels.
-  3. generate_contrast_accent contrast-aware color & brightness selection:
-     - Low/medium baseline (luminance flash & atmosphere surge)
-     - High baseline / The Drop (chromatic contrast pop)
-     - Complementary behavior across all three fixtures
-  4. Scene reconstruction on seek skipping temporary accent overlays.
-  5. ChoreographyPlayer accent overlay execution with SimulatedClock:
-     - Immediate 0 ms attack dispatch
-     - Configurable hold phase without frame loss
-     - Controlled smoothstep decay return
-     - 100% restoration of underlying lighting scene
-     - Preserving base scene transitions underway during an accent
-     - Clean cancellation on seek
-  6. ShowBuilder compilation of EVENT_ACCENT with 3-fixture contrast-aware targets.
-"""
-
-
 class TestAccentConfigAndCueModels(unittest.TestCase):
     """Test AccentConfig serialization, defaults, and ChoreographyCue.is_accent detection."""
 
@@ -1143,11 +1095,6 @@ class TestChoreographyPlayerAccentExecution(unittest.IsolatedAsyncioTestCase):
         # Accent must be cleanly cancelled, returning to base scene
         self.assertFalse(player.telemetry.is_accent_active)
         self.assertEqual(player._current_colors[ROLE_ACCENT_MOVEMENT], (10, 20, 30))
-
-
-# --- test_h617a_spatial ---
-
-"""Spatial effects and policy integration. Mocked fixtures and clocks only."""
 
 
 BASE = {"h6076": (20, 30, 60), "h617a": (0, 30, 60), "zengge": (70, 30, 10)}

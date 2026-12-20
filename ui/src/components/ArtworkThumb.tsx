@@ -12,7 +12,8 @@ function supportsH264Video(): boolean {
   if (typeof document === 'undefined' || typeof HTMLMediaElement === 'undefined') return false;
   try {
     const probe = document.createElement('video');
-    const can = probe.canPlayType?.('video/mp4; codecs="avc1.42E01E"') || probe.canPlayType?.('video/mp4');
+    const can =
+      probe.canPlayType?.('video/mp4; codecs="avc1.42E01E"') || probe.canPlayType?.('video/mp4');
     cachedH264Support = can === 'probably' || can === 'maybe';
   } catch {
     cachedH264Support = false;
@@ -23,9 +24,10 @@ function supportsH264Video(): boolean {
 function readReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof location === 'undefined') return false;
   const queryReduced = new URLSearchParams(location.search).has('reduceMotion');
-  const mediaReduced = typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    : false;
+  const mediaReduced =
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false;
   return queryReduced || mediaReduced;
 }
 
@@ -43,7 +45,10 @@ export function ArtworkThumb({ artworkUrl, animatedArtworkUrl = null, idle }: Pr
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    const preference = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const preference =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
     const onMotionChange = () => setReducedMotion(readReducedMotion());
     const onVisibility = () => {
       const nextHidden = readDocumentHidden();
@@ -59,11 +64,11 @@ export function ArtworkThumb({ artworkUrl, animatedArtworkUrl = null, idle }: Pr
   }, []);
 
   const canRenderVideo = Boolean(
-    !idle
-    && animatedArtworkUrl
-    && !reducedMotion
-    && failedUrl !== animatedArtworkUrl
-    && supportsH264Video(),
+    !idle &&
+    animatedArtworkUrl &&
+    !reducedMotion &&
+    failedUrl !== animatedArtworkUrl &&
+    supportsH264Video()
   );
 
   useEffect(() => {
@@ -107,8 +112,12 @@ export function ArtworkThumb({ artworkUrl, animatedArtworkUrl = null, idle }: Pr
         <img
           src={artworkUrl}
           alt=""
-          onLoad={e => { e.currentTarget.hidden = false; }}
-          onError={e => { e.currentTarget.hidden = true; }}
+          onLoad={(e) => {
+            e.currentTarget.hidden = false;
+          }}
+          onError={(e) => {
+            e.currentTarget.hidden = true;
+          }}
         />
       ) : null}
       {canRenderVideo && animatedArtworkUrl ? (
@@ -122,9 +131,9 @@ export function ArtworkThumb({ artworkUrl, animatedArtworkUrl = null, idle }: Pr
           autoPlay={!hidden}
           preload="auto"
           data-ready={readyUrl === animatedArtworkUrl ? 'true' : 'false'}
-          onLoadedData={e => markReady(e.currentTarget)}
-          onCanPlay={e => markReady(e.currentTarget)}
-          onPlaying={e => markReady(e.currentTarget)}
+          onLoadedData={(e) => markReady(e.currentTarget)}
+          onCanPlay={(e) => markReady(e.currentTarget)}
+          onPlaying={(e) => markReady(e.currentTarget)}
           onError={() => setFailedUrl(animatedArtworkUrl)}
         />
       ) : null}

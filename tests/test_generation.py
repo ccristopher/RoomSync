@@ -1,47 +1,36 @@
 """RoomSync generation tests."""
 
-from array import array
 import json
-from pathlib import Path
 import queue
 import tempfile
 import threading
 import time
 import unittest
+from array import array
 from collections import deque
-from unittest.mock import patch
-from roomsync.audio.auto_generation import AutomaticGeneration, ReadyAcquisition
-from roomsync.audio.approx_acquisition import ProvisionalAcquisition
-from roomsync.audio.approx_generation import load_bundle, supervised_analysis
-from roomsync.audio.provisional_playback import ProvisionalCache
-from roomsync.audio.provisional_playback import handoff_safety
-from roomsync.audio.content_sync import ContentClock
-from roomsync.engine.choreography import ChoreographyTimeline, ChoreographyPlayer
-from roomsync.engine.cache import TrackIdentity, ShowCache
-from roomsync.audio.acquisition import Observation
-from roomsync.engine.autopilot import Autopilot
-from roomsync.audio.continuity import ProcessSource, ProcessAudioPacket
-from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
-from tests.test_content_sync import bundle
-from tests.test_content_sync import authored
-from tests.fixtures import track, show
-from dataclasses import replace
+from dataclasses import asdict, replace
+from pathlib import Path
+from unittest.mock import Mock, patch
+
 import numpy as np
-from roomsync.audio.approx_acquisition import estimated_crop, acquire
-from roomsync.audio.approx_alignment import fingerprint, compare
-from roomsync.audio.approx_generation import analyze_provisional, store_bundle
-from roomsync.engine.cache import compatible_timeline
-from roomsync.audio.rhythm_analyzer import RhythmProfile
-from tests.test_audio_capture import fill, observe, packet
-from dataclasses import asdict
-from unittest.mock import Mock
-from roomsync.audio.approx_alignment import MAX_FINGERPRINT_WORDS
+from roomsync.audio.acquisition import MAX_SONG_DURATION_S, MAX_SONG_S, AcquisitionExperiment, Observation
+from roomsync.audio.approx_acquisition import ProvisionalAcquisition, acquire, estimated_crop
+from roomsync.audio.approx_alignment import MAX_FINGERPRINT_WORDS, compare, fingerprint
+from roomsync.audio.approx_generation import analyze_provisional, load_bundle, store_bundle, supervised_analysis
+from roomsync.audio.auto_generation import AutomaticGeneration, ReadyAcquisition
 from roomsync.audio.cider import CiderTrack
-from roomsync.audio.acquisition import AcquisitionExperiment, MAX_SONG_DURATION_S, MAX_SONG_S
+from roomsync.audio.content_sync import ContentClock
+from roomsync.audio.continuity import ProcessAudioPacket, ProcessSource
+from roomsync.audio.provisional_playback import ProvisionalCache, handoff_safety
+from roomsync.audio.rhythm_analyzer import RhythmProfile
+from roomsync.engine.autopilot import Autopilot
+from roomsync.engine.cache import ShowCache, TrackIdentity, compatible_timeline
+from roomsync.engine.choreography import ChoreographyPlayer, ChoreographyTimeline
+from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
 
-# --- test_automatic_generation ---
-
-"""Automatic generation controls using authored samples and mock devices."""
+from tests.fixtures import show, track
+from tests.test_audio_capture import fill, observe, packet
+from tests.test_content_sync import authored, bundle
 
 
 def completed():
@@ -695,11 +684,6 @@ class CacheCompactionAndBounds(unittest.TestCase):
             self.assertFalse(service._cache_full())
 
 
-# --- test_approximate_generation ---
-
-"""Deterministic approximate-mode checks; no Cider, audio or BLE devices."""
-
-
 class InstalledGenerationTests(unittest.TestCase):
     def test_missing_model_or_dependencies_are_reported_before_worker_launch(self):
         with (
@@ -989,6 +973,7 @@ class AnalysisAndCache(unittest.TestCase):
     def test_worker_entry_also_requires_opt_in(self):
         import contextlib
         import io
+
         from roomsync.audio.approx_generation import main
 
         with patch("sys.argv", ["approximate_generation", "--worker"]), contextlib.redirect_stderr(io.StringIO()):
@@ -1015,9 +1000,10 @@ class AnalysisAndCache(unittest.TestCase):
 
     def test_live_mock_scheduler_is_bounded_and_uses_strong_identity(self):
         import time
+
+        from roomsync.audio.acquisition import Observation
         from roomsync.audio.approx_replay import MockReplay
         from roomsync.audio.cider import CiderTrack
-        from roomsync.audio.acquisition import Observation
 
         replay = MockReplay(dict(identity=self.identity, timeline=self.timeline))
         track = CiderTrack(
@@ -1037,23 +1023,6 @@ class AnalysisAndCache(unittest.TestCase):
         self.assertTrue(replay.evidence()["worker_joined"])
         self.assertTrue(replay.steps)
         self.assertFalse(replay.evidence()["physical_hardware_test"])
-
-
-# --- test_extended_duration_recovery ---
-
-"""Tests for RoomSync maximum supported song duration extension to 8 minutes (480s).
-
-Covers:
-1. Representative duration boundary validation:
-   - 4:59 (299s) - previously supported
-   - 5:01 (301s) - newly supported
-   - 7:30 (450s) - newly supported
-   - 8:00 (480s) - upper boundary
-   - 8:01 (481s) - safely rejected
-2. Standard V5 and Experimental Dynamic-Palette show generation at 480s.
-3. Cache validation, reference integrity, and provisional cache round-trips.
-4. Peak RAM and PCM memory bounding during overlap and acquisition.
-"""
 
 
 def mock_rhythm(signal, sample_rate, artist, title, album, duration_s):

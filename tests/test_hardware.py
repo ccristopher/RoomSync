@@ -1,54 +1,45 @@
 """RoomSync hardware tests."""
 
-import unittest
-from roomsync.hardware.unified import (
-    UnifiedLight,
-    MockUnifiedLight,
-    UnifiedLightingController,
-    GoveeLanLight,
-    GoveeBleLight,
-    ZenggeBleLight,
-)
 import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
-from bleak.exc import BleakError
-from roomsync.hardware.h6076_ble import (
-    H6076_WHOLE_DEVICE_MASK,
-    _xor_checksum,
-    build_power_packet,
-    build_brightness_packet,
-    build_color_packet,
-    build_segment_color_packet,
-    build_color_temp_packet,
-    build_heartbeat_packet,
-    build_status_query,
-    parse_status_frame,
-    H6076BleDevice,
-)
-from roomsync.hardware.unified import H6076BleLight
-import time
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from types import SimpleNamespace
-from unittest.mock import Mock
+import time
+import unittest
 import uuid
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
+
+from bleak.exc import BleakError
 from roomsync.engine import autopilot
-from roomsync.hardware import govee_ble
 from roomsync.hardware import discovery as hardware_discovery
-
-# --- test_unified ---
-
-"""
-tests.test_unified
-~~~~~~~~~~~~~~~~~~
-Unit tests for RoomSync Unified Lighting Controller and device adapters.
-Uses standard library unittest (no external dependencies required).
-"""
+from roomsync.hardware import govee_ble
+from roomsync.hardware.h6076_ble import (
+    H6076_WHOLE_DEVICE_MASK,
+    H6076BleDevice,
+    _xor_checksum,
+    build_brightness_packet,
+    build_color_packet,
+    build_color_temp_packet,
+    build_heartbeat_packet,
+    build_power_packet,
+    build_segment_color_packet,
+    build_status_query,
+    parse_status_frame,
+)
+from roomsync.hardware.unified import (
+    GoveeBleLight,
+    GoveeLanLight,
+    H6076BleLight,
+    MockUnifiedLight,
+    UnifiedLight,
+    UnifiedLightingController,
+    ZenggeBleLight,
+)
 
 
 class FailingMockLight:
@@ -227,6 +218,7 @@ class TestUnifiedLighting(unittest.IsolatedAsyncioTestCase):
         """Verify GoveeBleDevice._keepalive_loop tolerates a single transient write failure while connected."""
         from types import SimpleNamespace
         from unittest.mock import patch
+
         from roomsync.hardware.govee_ble import GoveeBleDevice
 
         dev = GoveeBleDevice("AA:BB:CC:DD:EE:FF")
@@ -250,6 +242,7 @@ class TestUnifiedLighting(unittest.IsolatedAsyncioTestCase):
     async def test_h6076_ble_device_reconnect_cooldown(self):
         """Verify H6076BleDevice._write enforces a 5s cooldown after a failed reconnect."""
         from unittest.mock import AsyncMock, patch
+
         from roomsync.hardware.h6076_ble import H6076BleDevice
 
         dev = H6076BleDevice("AA:BB:CC:DD:EE:FF", auto_reconnect=True)
@@ -259,18 +252,6 @@ class TestUnifiedLighting(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(RuntimeError, "cooldown"):
                 await dev.set_brightness(50)
             mock_conn.assert_called_once()
-
-
-# --- test_h6076_ble ---
-
-"""
-tests.test_h6076_ble
-~~~~~~~~~~~~~~~~~~~~
-Unit tests for Govee H6076 Bluetooth Low Energy (BLE) alternative.
-Tests packet construction, XOR checksum framing, segment geometry, status query framing,
-notification parsing, queue subscribers, write characteristic validation,
-UnifiedLight protocol adapter, and dry-run execution.
-"""
 
 
 class TestH6076BleProtocol(unittest.TestCase):
@@ -661,16 +642,6 @@ class TestH6076BleLightAdapter(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(adapter.is_connected)
 
 
-# --- test_h6076_reliability ---
-
-"""
-tests.test_h6076_reliability
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Unit tests for H6076 Reliability Fix, double-send mode,
-asynchronous non-blocking scheduling, and verification status reporting bug fix.
-"""
-
-
 class TestH6076Reliability(unittest.IsolatedAsyncioTestCase):
     async def test_double_send_dispatches_twice_with_delay(self):
         """Verify that double_send sends the verified color command twice, 150 ms apart."""
@@ -841,11 +812,6 @@ class TestH6076Reliability(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(res.error)
 
         await controller.disconnect_all()
-
-
-# --- test_hardware_safety ---
-
-"""Exercise hardware entry points with synthetic advertisements and fake transports."""
 
 
 class HardwareDiscoveryCLI(unittest.TestCase):

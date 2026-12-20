@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import argparse
 import ctypes
-from ctypes import wintypes
 import json
 import os
-from pathlib import Path
 import socket
 import subprocess
 import sys
@@ -18,6 +16,8 @@ import traceback
 import urllib.error
 import urllib.request
 import uuid
+from ctypes import wintypes
+from pathlib import Path
 
 from roomsync.desktop.preferences import DEFAULT_PREFERENCES_PATH
 
@@ -537,13 +537,40 @@ def launch_desktop(args: argparse.Namespace) -> int:
             )
             sim_job = _create_supervisor_job(sim_process)
 
+        url = f"http://127.0.0.1:{supervisor.port}/"
+        smoke_test = bool(getattr(args, "smoke_test", False))
+        headless = bool(getattr(args, "headless", False))
+        if smoke_test and headless:
+            with urllib.request.urlopen(url, timeout=5) as resp:
+                html = resp.read().decode("utf-8")
+                if resp.status != 200 or "RoomSync" not in html or "/assets/" not in html:
+                    raise RuntimeError("UI index failed headless smoke verification.")
+            with urllib.request.urlopen(f"{url}api/v1/state", timeout=5) as resp:
+                state = json.loads(resp.read().decode("utf-8"))
+                if resp.status != 200 or state.get("schema_version") != 1:
+                    raise RuntimeError("State API failed headless smoke verification.")
+            exit_code = supervisor.stop(timeout_s=8.0)
+            if exit_code != 0:
+                raise RuntimeError(f"Autopilot exited with non-zero code {exit_code}.")
+            print(
+                json.dumps(
+                    {
+                        "smoke_test": "ok",
+                        "mode": "headless",
+                        "port": supervisor.port,
+                        "autopilot_exit_code": exit_code,
+                    }
+                ),
+                flush=True,
+            )
+            return 0
+
         import webview
+
         from roomsync.desktop.window_frame import install_window_controls
 
         APP_HOME.mkdir(parents=True, exist_ok=True)
         WEBVIEW_STORAGE_PATH.mkdir(parents=True, exist_ok=True)
-        url = f"http://127.0.0.1:{supervisor.port}/"
-        smoke_test = bool(getattr(args, "smoke_test", False))
         window = webview.create_window(
             WINDOW_TITLE,
             url=url,
@@ -646,6 +673,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--smoke-test",
         action="store_true",
         help="Verify live UI mount and clean shutdown in a hidden window, then exit.",
+    )
+    parser.add_argument(
+        "--headless",
+        action="store_true",
+        help="Run --smoke-test without creating a WebView2 window (for headless CI runners).",
     )
     return parser
 

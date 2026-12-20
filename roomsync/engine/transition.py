@@ -1,6 +1,4 @@
 """
-roomsync.engine.transition
-~~~~~~~~~~~~~~~~~~~
 Smooth Lighting Transitions & Reusable Animation Foundation.
 
 Provides a lightweight, reusable lighting transition engine that smoothly
@@ -21,13 +19,14 @@ Architecture Separation:
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
 import logging
 import time
-from typing import Any, Awaitable, Callable, Optional, Union, TYPE_CHECKING
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from roomsync.hardware.unified import UnifiedLightingController, DeviceUpdateResult
+    from roomsync.hardware.unified import DeviceUpdateResult, UnifiedLightingController
 else:
     UnifiedLightingController = Any  # type: ignore
     DeviceUpdateResult = Any  # type: ignore
@@ -35,9 +34,7 @@ else:
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
 # Easing Functions
-# ---------------------------------------------------------------------------
 
 
 def smoothstep(t: float) -> float:
@@ -75,16 +72,14 @@ def cubic_ease_in_out(t: float) -> float:
     return 0.5 * p * p * p + 1.0
 
 
-# ---------------------------------------------------------------------------
 # Color Interpolation Helper
-# ---------------------------------------------------------------------------
 
 
 def interpolate_color(
     start: tuple[int, int, int],
     target: tuple[int, int, int],
     t: float,
-    easing: Optional[Callable[[float], float]] = None,
+    easing: Callable[[float], float] | None = None,
 ) -> tuple[int, int, int]:
     """
     Interpolate between two RGB colors (0-255 per channel) at progress t in [0.0, 1.0].
@@ -121,9 +116,7 @@ def interpolate_color(
     )
 
 
-# ---------------------------------------------------------------------------
 # Transition Statistics
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -139,9 +132,7 @@ class TransitionStats:
     last_dispatch_latency_ms: float = 0.0
 
 
-# ---------------------------------------------------------------------------
 # Lighting Transition Engine
-# ---------------------------------------------------------------------------
 
 
 class LightingTransitionEngine:
@@ -169,7 +160,7 @@ class LightingTransitionEngine:
 
     def __init__(
         self,
-        target: Union[UnifiedLightingController, Callable[[int, int, int], Awaitable[Any]]],
+        target: UnifiedLightingController | Callable[[int, int, int], Awaitable[Any]],
         default_duration: float = 2.0,
         default_hz: float = 4.0,
         initial_color: tuple[int, int, int] = (0, 0, 0),
@@ -201,15 +192,13 @@ class LightingTransitionEngine:
         self._trigger_event: asyncio.Event = asyncio.Event()
         self._interrupt_event: asyncio.Event = asyncio.Event()
         self._completed_event: asyncio.Event = asyncio.Event()
-        self._worker_task: Optional[asyncio.Task] = None
+        self._worker_task: asyncio.Task | None = None
         self._lock: asyncio.Lock = asyncio.Lock()
 
         # Telemetry
         self.stats = TransitionStats()
 
-    # -----------------------------------------------------------------------
     # Lifecycle
-    # -----------------------------------------------------------------------
 
     def start(self) -> None:
         """Start the background transition worker task."""
@@ -241,9 +230,7 @@ class LightingTransitionEngine:
     async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         await self.stop()
 
-    # -----------------------------------------------------------------------
     # State Inspection
-    # -----------------------------------------------------------------------
 
     @property
     def is_transitioning(self) -> bool:
@@ -260,7 +247,7 @@ class LightingTransitionEngine:
         """Last RGB color successfully dispatched to device(s)."""
         return self._last_dispatched_color
 
-    def get_current_color(self, now: Optional[float] = None) -> tuple[int, int, int]:
+    def get_current_color(self, now: float | None = None) -> tuple[int, int, int]:
         """
         Calculate the exact interpolated RGB color at the specified monotonic time.
         If no transition is active, returns the last dispatched color.
@@ -276,15 +263,13 @@ class LightingTransitionEngine:
         progress = min(1.0, max(0.0, elapsed / self._duration))
         return interpolate_color(self._start_color, self._target_color, progress, self.easing)
 
-    # -----------------------------------------------------------------------
     # Transition Commands
-    # -----------------------------------------------------------------------
 
     async def transition_to(
         self,
         target_rgb: tuple[int, int, int],
-        duration: Optional[float] = None,
-        hz: Optional[float] = None,
+        duration: float | None = None,
+        hz: float | None = None,
     ) -> None:
         """
         Initiate a smooth transition to target_rgb.
@@ -392,7 +377,7 @@ class LightingTransitionEngine:
                 logger.warning("[TransitionEngine] Immediate dispatch error: %s", exc)
                 raise
 
-    async def wait_for_completion(self, timeout: Optional[float] = None) -> bool:
+    async def wait_for_completion(self, timeout: float | None = None) -> bool:
         """
         Wait until the currently active transition completes.
         Returns True if completed, False if timed out.
@@ -402,12 +387,10 @@ class LightingTransitionEngine:
         try:
             await asyncio.wait_for(self._completed_event.wait(), timeout=timeout)
             return True
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return False
 
-    # -----------------------------------------------------------------------
     # Worker Loop
-    # -----------------------------------------------------------------------
 
     async def _dispatch_frame(self, rgb: tuple[int, int, int]) -> None:
         """Dispatch RGB frame using non-overlapping lock."""
@@ -491,7 +474,7 @@ class LightingTransitionEngine:
                         # Interrupted! Loop immediately to evaluate new target
                         logger.debug("[TransitionEngine] Interrupted during sleep; evaluating redirect")
                         break
-                    except asyncio.TimeoutError:
+                    except TimeoutError:
                         # Normal frame tick reached
                         pass
                     except asyncio.CancelledError:

@@ -1,6 +1,4 @@
 """
-roomsync.audio.cider
-~~~~~~~~~~~~~~
 Minimal read-only integration for the Cider Apple Music desktop player (v2 API).
 
 Provides:
@@ -12,20 +10,21 @@ Provides:
 
 from __future__ import annotations
 
-from collections import OrderedDict
-from dataclasses import dataclass
 import http.client
 import json
 import logging
 import os
-from pathlib import Path
 import re
 import socket
 import threading
-from typing import Any, Callable, Optional
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -40,9 +39,7 @@ _LIBRARY_AUTH_ERROR = "Animated artwork requires Cider Library access. Static ar
 DEFAULT_CIDER_URL = "http://127.0.0.1:10767"
 
 
-# ---------------------------------------------------------------------------
 # Exceptions
-# ---------------------------------------------------------------------------
 
 
 class CiderError(Exception):
@@ -69,9 +66,7 @@ class CiderRequestError(CiderError):
     pass
 
 
-# ---------------------------------------------------------------------------
 # Data Structures
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -82,12 +77,12 @@ class CiderTrack:
     artist: str
     album: str
     state: str  # "playing", "paused", "stopped", "idle"
-    artwork_url: Optional[str] = None
-    duration_ms: Optional[int] = None
-    current_time_s: Optional[float] = None
-    track_id: Optional[str] = None
-    catalog_id: Optional[str] = None
-    album_url: Optional[str] = None
+    artwork_url: str | None = None
+    duration_ms: int | None = None
+    current_time_s: float | None = None
+    track_id: str | None = None
+    catalog_id: str | None = None
+    album_url: str | None = None
 
     @property
     def identifier(self) -> str:
@@ -99,7 +94,7 @@ class CiderTrack:
             return self.track_id
         return f"{self.artist} - {self.title} [{self.album}]".strip()
 
-    def formatted_artwork_url(self, width: int = 512, height: int = 512, fmt: str = "jpg") -> Optional[str]:
+    def formatted_artwork_url(self, width: int = 512, height: int = 512, fmt: str = "jpg") -> str | None:
         """
         Resolve Apple Music artwork URL template variables ({w}, {h}, {f}).
         """
@@ -120,9 +115,7 @@ class CiderTrack:
         return self.state.lower() == "paused"
 
 
-# ---------------------------------------------------------------------------
 # Token Auto-Discovery (Sanctioned Local Cache Fallback)
-# ---------------------------------------------------------------------------
 
 
 def _configured_tokens() -> dict[str, str]:
@@ -179,9 +172,7 @@ def _configured_tokens() -> dict[str, str]:
     return {scope: value for scope, (_, value) in tokens.items()}
 
 
-# ---------------------------------------------------------------------------
 # Cider Client
-# ---------------------------------------------------------------------------
 
 
 class CiderClient:
@@ -201,11 +192,11 @@ class CiderClient:
     def __init__(
         self,
         base_url: str = DEFAULT_CIDER_URL,
-        token: Optional[str] = None,
+        token: str | None = None,
         timeout: float = 3.0,
         *,
-        urlopen: Optional[Callable[..., Any]] = None,
-        probe_readiness: Optional[bool] = None,
+        urlopen: Callable[..., Any] | None = None,
+        probe_readiness: bool | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
@@ -236,7 +227,7 @@ class CiderClient:
         self.library_status = "unverified" if self._library_token else "requires_library_scope"
         return bool(self._token and previous != self._token)
 
-    def set_token(self, token: Optional[str]) -> None:
+    def set_token(self, token: str | None) -> None:
         """Update active API token."""
         self._discover = False
         self._token = token.strip() if token else None
@@ -247,9 +238,7 @@ class CiderClient:
         token_status = f"[SET, len={len(self._token)}]" if self._token else "[NOT SET]"
         return f"<CiderClient base_url='{self.base_url}' token={token_status}>"
 
-    def _build_request(
-        self, path: str, data: Optional[dict] = None, method: Optional[str] = None
-    ) -> urllib.request.Request:
+    def _build_request(self, path: str, data: dict | None = None, method: str | None = None) -> urllib.request.Request:
         """Build an HTTP Request with appropriate headers and auth token."""
         url = f"{self.base_url}{path}"
         headers = {
@@ -302,8 +291,8 @@ class CiderClient:
     def probe_rpc_ready(
         self,
         timeout: float = 0.35,
-        on_conn: Optional[Callable[[Optional[http.client.HTTPConnection]], None]] = None,
-    ) -> tuple[bool, Optional[int]]:
+        on_conn: Callable[[http.client.HTTPConnection | None], None] | None = None,
+    ) -> tuple[bool, int | None]:
         """
         Verify Cider's WebView2 frontend has joined CiderNode's private RPC room
         and initialized ``CiderApp.RPC`` WITHOUT touching any ``/api/v2/*`` route.
@@ -409,7 +398,7 @@ class CiderClient:
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise CiderConnectionError(f"Could not reach Cider on {self.base_url}: {exc}") from exc
 
-    def get_playback(self) -> Optional[CiderTrack]:
+    def get_playback(self) -> CiderTrack | None:
         """
         Query current playback state from GET /api/v2/playback.
 
@@ -459,7 +448,7 @@ class CiderClient:
         return None
 
     @staticmethod
-    def _parse_playback_payload(payload: dict) -> Optional[CiderTrack]:
+    def _parse_playback_payload(payload: dict) -> CiderTrack | None:
         """Parse raw Cider GET /api/v2/playback JSON payload into CiderTrack."""
         data = payload.get("data")
         if not data or not isinstance(data, dict):
@@ -531,7 +520,7 @@ class CiderClient:
             album_url=album_url,
         )
 
-    def run_amapi(self, path: str, timeout: Optional[float] = None) -> dict:
+    def run_amapi(self, path: str, timeout: float | None = None) -> dict:
         """Use Cider's read-only Apple Music proxy, falling back on older hosts."""
         if not path.startswith("/v1/") or ".." in path.split("/"):
             raise ValueError("Expected an Apple Music /v1/ path")
@@ -561,16 +550,14 @@ class CiderClient:
                 raise CiderConnectionError("Could not query Cider AMAPI") from exc
 
 
-# ---------------------------------------------------------------------------
 # Animated Cover Artwork Resolution (HLS -> Single-File H.264 MP4)
-# ---------------------------------------------------------------------------
 
 _ALBUM_URL_RE = re.compile(r"^https?://(?:music|itunes)\.apple\.com/([a-zA-Z]{2})/album/[^/?#]+/(\d+)")
 _HLS_ATTR_RE = re.compile(r'([A-Z0-9_-]+)=("[^"]*"|[^,\s]*)')
 _MAX_M3U8_BYTES = 262_144
 
 
-def is_allowed_apple_media_url(url: Optional[str]) -> bool:
+def is_allowed_apple_media_url(url: str | None) -> bool:
     """Allow only credential-free HTTPS URLs hosted on Apple media domains."""
     if not url or not isinstance(url, str):
         return False
@@ -584,7 +571,7 @@ def is_allowed_apple_media_url(url: Optional[str]) -> bool:
     return host == "apple.com" or host.endswith(".apple.com") or host.endswith(".mzstatic.com")
 
 
-def parse_apple_music_album_url(album_url: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+def parse_apple_music_album_url(album_url: str | None) -> tuple[str | None, str | None]:
     """Extract (storefront, album_id) from a Cider/Apple Music album URL if present."""
     if not album_url or not isinstance(album_url, str):
         return None, None
@@ -648,7 +635,7 @@ def select_avc1_variant_urls(master_m3u8: str, base_url: str, target_px: int = 3
     return ordered
 
 
-def extract_single_file_mp4_from_media_m3u8(media_m3u8: str, base_url: str) -> Optional[str]:
+def extract_single_file_mp4_from_media_m3u8(media_m3u8: str, base_url: str) -> str | None:
     """Return a single unencrypted .mp4 URL if the media playlist references one file only."""
     referenced: set[str] = set()
     segment_count = 0
@@ -697,7 +684,7 @@ def _unwrap_amapi_resources(payload: dict) -> list[dict]:
     return []
 
 
-def _extract_editorial_square_m3u8(album_resource: dict) -> Optional[str]:
+def _extract_editorial_square_m3u8(album_resource: dict) -> str | None:
     attrs = album_resource.get("attributes")
     if not isinstance(attrs, dict):
         return None
@@ -722,18 +709,18 @@ class AnimatedArtworkResolver:
         *,
         max_entries: int = 64,
         timeout: float = 3.0,
-        text_fetcher: Optional[Callable[[str, float], tuple[str, str]]] = None,
+        text_fetcher: Callable[[str, float], tuple[str, str]] | None = None,
     ) -> None:
         self.client = client
         self.max_entries = max(1, int(max_entries))
         self.timeout = float(timeout)
         self._text_fetcher = text_fetcher
         self._lock = threading.Lock()
-        self._cache: OrderedDict[tuple, Optional[str]] = OrderedDict()
-        self._storefront: Optional[str] = None
+        self._cache: OrderedDict[tuple, str | None] = OrderedDict()
+        self._storefront: str | None = None
 
     @staticmethod
-    def cache_key(track: Optional[CiderTrack]) -> Optional[tuple]:
+    def cache_key(track: CiderTrack | None) -> tuple | None:
         """Group tracks sharing the same catalog album under one RAM cache key."""
         if track is None or not getattr(track, "title", None) or getattr(track, "state", None) in ("idle", "stopped"):
             return None
@@ -748,7 +735,7 @@ class AnimatedArtworkResolver:
             return ("library-song", track_id)
         return None
 
-    def peek_cached(self, track: Optional[CiderTrack]) -> tuple[bool, Optional[str]]:
+    def peek_cached(self, track: CiderTrack | None) -> tuple[bool, str | None]:
         key = self.cache_key(track)
         if key is None:
             return True, None
@@ -758,7 +745,7 @@ class AnimatedArtworkResolver:
             self._cache.move_to_end(key)
             return True, self._cache[key]
 
-    def _store_cache(self, key: tuple, url: Optional[str]) -> None:
+    def _store_cache(self, key: tuple, url: str | None) -> None:
         with self._lock:
             self._cache[key] = url
             self._cache.move_to_end(key)
@@ -802,8 +789,8 @@ class AnimatedArtworkResolver:
     def _fetch_album_m3u8_url(
         self,
         track: CiderTrack,
-        abort_event: Optional[threading.Event],
-    ) -> tuple[Optional[str], Optional[tuple]]:
+        abort_event: threading.Event | None,
+    ) -> tuple[str | None, tuple | None]:
         """Query Cider AMAPI for the square HLS master URL; return (master_url, secondary_album_key)."""
         storefront, album_id = parse_apple_music_album_url(getattr(track, "album_url", None))
         if storefront and album_id:
@@ -863,9 +850,9 @@ class AnimatedArtworkResolver:
 
     def resolve(
         self,
-        track: Optional[CiderTrack],
-        abort_event: Optional[threading.Event] = None,
-    ) -> Optional[str]:
+        track: CiderTrack | None,
+        abort_event: threading.Event | None = None,
+    ) -> str | None:
         """Resolve an animated cover to a single-file H.264 .mp4 URL, or None if unavailable/cancelled."""
         key = self.cache_key(track)
         if key is None or not hasattr(self.client, "run_amapi"):
@@ -905,7 +892,7 @@ class AnimatedArtworkResolver:
             if abort_event is not None and abort_event.is_set():
                 return None
             variants = select_avc1_variant_urls(master_text, final_master_url)
-            selected_mp4: Optional[str] = None
+            selected_mp4: str | None = None
             for variant_url in variants[:3]:
                 if abort_event is not None and abort_event.is_set():
                     return None

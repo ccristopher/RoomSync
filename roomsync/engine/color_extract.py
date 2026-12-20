@@ -1,6 +1,4 @@
 """
-roomsync.engine.color_extract
-~~~~~~~~~~~~~~~~~~~~~~
 Album artwork color extraction and caching for RoomSync.
 
 Extracts an attractive, representative, vibrant RGB color from album artwork
@@ -16,15 +14,14 @@ Key Features:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import hashlib
 import io
 import json
 import logging
-from pathlib import Path
-from typing import Optional, Union
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
 
 try:
     from PIL import Image
@@ -36,9 +33,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_CACHE_DIR = Path.home() / ".roomsync" / "artwork_cache"
 
 
-# ---------------------------------------------------------------------------
 # Data Structures
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -56,9 +51,7 @@ class ColorCandidate:
     score: float
 
 
-# ---------------------------------------------------------------------------
 # RGB / HSL / HSV Color Math
-# ---------------------------------------------------------------------------
 
 
 def rgb_to_hsl_hsv(r: int, g: int, b: int) -> tuple[float, float, float, float]:
@@ -93,13 +86,11 @@ def rgb_to_hsl_hsv(r: int, g: int, b: int) -> tuple[float, float, float, float]:
     return s_hsv, s_hsl, lightness, v
 
 
-# ---------------------------------------------------------------------------
 # Color Extraction Algorithm
-# ---------------------------------------------------------------------------
 
 
 def extract_dominant_vibrant_color(
-    image_input: Union[bytes, io.BytesIO, Path, str, "Image.Image"],
+    image_input: bytes | io.BytesIO | Path | str | Image.Image,
     sample_size: int = 100,
 ) -> tuple[int, int, int]:
     """
@@ -238,9 +229,7 @@ def extract_dominant_vibrant_color(
     return 240, 220, 200
 
 
-# ---------------------------------------------------------------------------
 # Artwork Cache
-# ---------------------------------------------------------------------------
 
 
 class ArtworkColorCache:
@@ -251,7 +240,7 @@ class ArtworkColorCache:
     Level 2: On-disk directory storing image bytes and color JSON metadata.
     """
 
-    def __init__(self, cache_dir: Optional[Union[str, Path]] = None) -> None:
+    def __init__(self, cache_dir: str | Path | None = None) -> None:
         self.cache_dir = Path(cache_dir) if cache_dir else DEFAULT_CACHE_DIR
         self._memory_cache: dict[str, tuple[int, int, int]] = {}
 
@@ -264,7 +253,7 @@ class ArtworkColorCache:
         """Deterministic 16-character SHA-256 hash for cache keying."""
         return hashlib.sha256(url.strip().encode("utf-8")).hexdigest()[:16]
 
-    def get_cached_color(self, url: str) -> Optional[tuple[int, int, int]]:
+    def get_cached_color(self, url: str) -> tuple[int, int, int] | None:
         """Check if color is cached in memory or on disk without network download."""
         if not url:
             return None

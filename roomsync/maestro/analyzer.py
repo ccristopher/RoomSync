@@ -1,6 +1,4 @@
 """
-roomsync.maestro.analyzer
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Deep Musical Score Analyzer for RoomSync Maestro (Concert Generator).
 
 Builds a rich, bar-synchronous and frame-accurate Musical Score (`SongMusicalMap`)
@@ -22,17 +20,17 @@ model downloads.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
-from typing import List, Optional, Sequence, Tuple
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 
 import numpy as np
 import scipy.ndimage
 import scipy.signal
 
 from roomsync.audio.feature_recorder import SongFeatureProfile
-from roomsync.audio.rich_feature_recorder import PITCH_CLASS_NAMES, RichFeatureProfile
 from roomsync.audio.rhythm_analyzer import RhythmProfile
+from roomsync.audio.rich_feature_recorder import PITCH_CLASS_NAMES, RichFeatureProfile
 
 # Krumhansl-Schmuckler pitch-class key profiles (normalized)
 _KS_MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88], dtype=np.float64)
@@ -55,9 +53,7 @@ _TONNETZ_BASIS = np.stack(
 )  # shape (12, 6)
 
 
-# ---------------------------------------------------------------------------
 # Data Models
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -68,12 +64,12 @@ class MetricGrid:
     beat_period_s: float
     bar_period_s: float
     beats_per_bar: int
-    beats: Tuple[float, ...]
-    downbeats: Tuple[float, ...]
+    beats: tuple[float, ...]
+    downbeats: tuple[float, ...]
     source: str  # "ml_rhythm" or "dsp_tracker"
     tempo_stability: float  # 0.0 (rubato) .. 1.0 (locked)
 
-    def nearest_downbeat(self, t: float, max_dist_s: float = 0.25) -> Optional[Tuple[float, float]]:
+    def nearest_downbeat(self, t: float, max_dist_s: float = 0.25) -> tuple[float, float] | None:
         if not self.downbeats:
             return None
         arr = np.asarray(self.downbeats, dtype=np.float64)
@@ -82,7 +78,7 @@ class MetricGrid:
         delta = val - t
         return (val, delta) if abs(delta) <= max_dist_s else None
 
-    def nearest_beat(self, t: float, max_dist_s: float = 0.12) -> Optional[Tuple[float, float]]:
+    def nearest_beat(self, t: float, max_dist_s: float = 0.12) -> tuple[float, float] | None:
         if not self.beats:
             return None
         arr = np.asarray(self.beats, dtype=np.float64)
@@ -101,7 +97,7 @@ class MetricGrid:
         mid = 0.5 * (arr[idx - 1] + arr[idx])
         return bool(abs(t - mid) <= tol_s)
 
-    def bar_and_beat(self, t: float) -> Tuple[int, int]:
+    def bar_and_beat(self, t: float) -> tuple[int, int]:
         if not self.downbeats:
             return 0, 0
         arr_db = np.asarray(self.downbeats, dtype=np.float64)
@@ -123,7 +119,7 @@ class BarFrame:
     start_s: float
     end_s: float
     duration_s: float
-    beats: List[float]
+    beats: list[float]
     energy_raw: float
     energy_db_norm: float  # [0..1] perceptual log loudness
     brightness_norm: float  # [0..1] spectral centroid / brilliance
@@ -200,9 +196,9 @@ class SongMusicalMap:
     duration_s: float
     grid: MetricGrid
     dna: SongDNA
-    bars: List[BarFrame]
-    pockets: List[StopTimePocket]
-    hits: List[MusicalHit]
+    bars: list[BarFrame]
+    pockets: list[StopTimePocket]
+    hits: list[MusicalHit]
     # Continuous 20-50 Hz normalized curves for precise timing & phrase modulation
     times: np.ndarray
     dt: float
@@ -215,12 +211,10 @@ class SongMusicalMap:
     chroma_flux_norm: np.ndarray
     chroma_matrix: np.ndarray  # (T, 12)
     mel_matrix: np.ndarray  # (T, 8)
-    raw_accent_times: List[float] = field(default_factory=list)
+    raw_accent_times: list[float] = field(default_factory=list)
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 
 def _interp_gaps(valid: Sequence[bool], signal: Sequence[float], max_gap: int = 12) -> np.ndarray:
@@ -243,7 +237,7 @@ def _interp_gaps(valid: Sequence[bool], signal: Sequence[float], max_gap: int = 
 
 
 def _robust_norm(
-    x: np.ndarray, lo_pct: float = 5.0, hi_pct: float = 95.0, active_mask: Optional[np.ndarray] = None
+    x: np.ndarray, lo_pct: float = 5.0, hi_pct: float = 95.0, active_mask: np.ndarray | None = None
 ) -> np.ndarray:
     if len(x) == 0:
         return np.zeros(0, dtype=np.float64)
@@ -270,9 +264,7 @@ def _resample_1d(src_t: np.ndarray, src_y: np.ndarray, dst_t: np.ndarray) -> np.
     return np.interp(dst_t, src_t, src_y)
 
 
-# ---------------------------------------------------------------------------
 # Musical Score Analyzer
-# ---------------------------------------------------------------------------
 
 
 class MusicalScoreAnalyzer:
@@ -284,8 +276,8 @@ class MusicalScoreAnalyzer:
     def analyze(
         self,
         profile: SongFeatureProfile,
-        rich_profile: Optional[RichFeatureProfile] = None,
-        rhythm_profile: Optional[RhythmProfile] = None,
+        rich_profile: RichFeatureProfile | None = None,
+        rhythm_profile: RhythmProfile | None = None,
     ) -> SongMusicalMap:
         dt_p = float(profile.time_step_s) if profile.time_step_s > 0 else 0.02
         times_p = np.asarray(profile.times, dtype=np.float64)
@@ -530,21 +522,19 @@ class MusicalScoreAnalyzer:
             raw_accent_times=raw_accent_times,
         )
 
-    # -----------------------------------------------------------------------
     # Metric Grid Construction (Beat This! Refinement + DSP Tracker Fallback)
-    # -----------------------------------------------------------------------
 
     def _build_metric_grid(
         self,
         duration_s: float,
-        rhythm_profile: Optional[RhythmProfile],
+        rhythm_profile: RhythmProfile | None,
         times_p: np.ndarray,
         dt_p: float,
         rms_p: np.ndarray,
         bass_p: np.ndarray,
         high_p: np.ndarray,
         flux_norm: np.ndarray,
-        bpm_hint: Optional[int] = None,
+        bpm_hint: int | None = None,
     ) -> MetricGrid:
         if rhythm_profile is not None and len(rhythm_profile.beats) >= 4:
             beats = sorted(float(b) for b in rhythm_profile.beats if 0.0 <= b < duration_s)
@@ -644,7 +634,7 @@ class MusicalScoreAnalyzer:
 
         # Refine individual beats slightly around grid (+/- 60 ms)
         refine_w = max(1, int(round(0.06 / dt_p)))
-        beat_frames: List[int] = []
+        beat_frames: list[int] = []
         cursor = best_phase
         while cursor < n:
             lo = max(0, cursor - refine_w)
@@ -680,9 +670,7 @@ class MusicalScoreAnalyzer:
             tempo_stability=round(stability, 3),
         )
 
-    # -----------------------------------------------------------------------
     # Global Key, Mode & Song DNA
-    # -----------------------------------------------------------------------
 
     @staticmethod
     def _estimate_song_dna(
@@ -779,9 +767,7 @@ class MusicalScoreAnalyzer:
             has_ml_rhythm=has_ml_rhythm,
         )
 
-    # -----------------------------------------------------------------------
     # Timbre-Classified Musical Hits
-    # -----------------------------------------------------------------------
 
     @staticmethod
     def _detect_musical_hits(
@@ -795,7 +781,7 @@ class MusicalScoreAnalyzer:
         cflux_norm: np.ndarray,
         energy_db_norm_p: np.ndarray,
         grid: MetricGrid,
-    ) -> Tuple[List[MusicalHit], List[float]]:
+    ) -> tuple[list[MusicalHit], list[float]]:
         n = len(times_p)
         if n < 15:
             return [], []
@@ -815,7 +801,7 @@ class MusicalScoreAnalyzer:
         min_rms = float(np.max(rms_p)) * 0.04 if np.max(rms_p) > 0 else 0.002
         spacing = max(2, int(round(0.22 / dt_p)))
 
-        raw_peaks: List[Tuple[int, float]] = []
+        raw_peaks: list[tuple[int, float]] = []
         for i in range(1, n - 1):
             if rms_p[i] < min_rms:
                 continue
@@ -827,7 +813,7 @@ class MusicalScoreAnalyzer:
 
         # Refractory suppression keeping highest prominence
         raw_peaks.sort(key=lambda item: item[1], reverse=True)
-        accepted_idx: List[Tuple[int, float]] = []
+        accepted_idx: list[tuple[int, float]] = []
         for idx, z in raw_peaks:
             if not any(abs(idx - a_idx) < spacing for a_idx, _ in accepted_idx):
                 accepted_idx.append((idx, z))
@@ -836,7 +822,7 @@ class MusicalScoreAnalyzer:
         raw_times = [float(times_p[i]) for i, _ in accepted_idx]
         cflux_p = _resample_1d(times_r, cflux_norm, times_p) if len(times_r) else np.zeros(n)
 
-        hits: List[MusicalHit] = []
+        hits: list[MusicalHit] = []
         for idx, z in accepted_idx:
             t = float(times_p[idx])
             # Count nearby hits within +-1.5s to measure rhythmic isolation
@@ -904,9 +890,7 @@ class MusicalScoreAnalyzer:
             )
         return hits, raw_times
 
-    # -----------------------------------------------------------------------
     # Stop-Time Pockets & Dramatic Silences
-    # -----------------------------------------------------------------------
 
     @staticmethod
     def _detect_stop_time_pockets(
@@ -914,7 +898,7 @@ class MusicalScoreAnalyzer:
         dt_p: float,
         rms_p: np.ndarray,
         grid: MetricGrid,
-    ) -> List[StopTimePocket]:
+    ) -> list[StopTimePocket]:
         n = len(times_p)
         if n < 50 or dt_p <= 0:
             return []
@@ -934,7 +918,7 @@ class MusicalScoreAnalyzer:
         min_len = max(3, int(round(0.18 / dt_p)))
         max_len = max(min_len + 2, int(round(1.50 / dt_p)))
 
-        pockets: List[StopTimePocket] = []
+        pockets: list[StopTimePocket] = []
         i = pre_w
         while i < n - post_w - min_len:
             pre_mean = float(np.mean(fast[i - pre_w : i]))
@@ -975,9 +959,7 @@ class MusicalScoreAnalyzer:
                 i += 1
         return pockets
 
-    # -----------------------------------------------------------------------
     # Bar-Synchronous Frame Extraction
-    # -----------------------------------------------------------------------
 
     @staticmethod
     def _build_bar_frames(
@@ -995,13 +977,13 @@ class MusicalScoreAnalyzer:
         chroma_flux_norm: np.ndarray,
         chroma_norm: np.ndarray,
         mel_pos: np.ndarray,
-        hits: List[MusicalHit],
-        raw_accent_times: List[float],
+        hits: list[MusicalHit],
+        raw_accent_times: list[float],
         dna: SongDNA,
         times_p: np.ndarray,
         bass_p: np.ndarray,
         high_p: np.ndarray,
-    ) -> List[BarFrame]:
+    ) -> list[BarFrame]:
         dbs = list(grid.downbeats)
         if not dbs:
             dbs = [0.0]
@@ -1019,7 +1001,7 @@ class MusicalScoreAnalyzer:
         maj_tpl = np.roll(_KS_MAJOR, dna.tonic_pc)
         min_tpl = np.roll(_KS_MINOR, dna.tonic_pc)
 
-        bars: List[BarFrame] = []
+        bars: list[BarFrame] = []
         n = len(times)
         beats_arr = np.asarray(grid.beats, dtype=np.float64) if grid.beats else np.zeros(0)
 

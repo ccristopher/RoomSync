@@ -1,10 +1,10 @@
 """Standalone album-art ambience: deterministic palettes and slow room motion."""
 
-from collections import Counter, OrderedDict
 import colorsys
-from dataclasses import dataclass
 import io
 import math
+from collections import Counter, OrderedDict
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 

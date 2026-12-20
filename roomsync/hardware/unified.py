@@ -1,6 +1,4 @@
 """
-roomsync.hardware.unified
-~~~~~~~~~~~~~~~~
 Unified lighting abstraction for RoomSync.
 
 Provides a clean, minimal interface for controlling multiple heterogeneous
@@ -14,30 +12,28 @@ Reuses existing verified device drivers without rewriting their protocols:
 
 from __future__ import annotations
 
-from roomsync.engine.timing_diagnostics import command
-
 import asyncio
-from dataclasses import dataclass
 import logging
 import time
-from typing import Any, Optional, Protocol, runtime_checkable, Union
+from dataclasses import dataclass
+from typing import Any, Protocol, runtime_checkable
+
+from roomsync.engine.timing_diagnostics import command
 
 try:
     from bleak.backends.device import BLEDevice
 except ImportError:
     BLEDevice = Any  # type: ignore
 
-from roomsync.hardware.govee_lan import GoveeLanDevice
 from roomsync.hardware.govee_ble import GoveeBleDevice
-from roomsync.hardware.zengge_ble import ZenggeProjectorDevice
+from roomsync.hardware.govee_lan import GoveeLanDevice
 from roomsync.hardware.h6076_ble import H6076BleDevice
+from roomsync.hardware.zengge_ble import ZenggeProjectorDevice
 
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
 # Data Structures
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -50,15 +46,13 @@ class DeviceUpdateResult:
     color: tuple[int, int, int]
     success: bool
     latency_ms: float
-    error: Optional[str] = None
+    error: str | None = None
     status: str = "transmitted"  # "transmitted", "confirmed", "failed"
-    confirmed: Optional[bool] = None  # None = unverified/fire-and-forget, True = verified, False = failed
-    brightness: Optional[int] = None
+    confirmed: bool | None = None  # None = unverified/fire-and-forget, True = verified, False = failed
+    brightness: int | None = None
 
 
-# ---------------------------------------------------------------------------
 # Unified Light Protocol
-# ---------------------------------------------------------------------------
 
 
 @runtime_checkable
@@ -102,9 +96,7 @@ class UnifiedLight(Protocol):
         ...
 
 
-# ---------------------------------------------------------------------------
 # Device Adapters
-# ---------------------------------------------------------------------------
 
 
 class GoveeLanLight:
@@ -138,7 +130,7 @@ class GoveeLanLight:
         self.double_send_delay = double_send_delay
         self._device = GoveeLanDevice(ip=ip, timeout=timeout)
         self.is_connected = False
-        self._pending_double_send: Optional[asyncio.Task] = None
+        self._pending_double_send: asyncio.Task | None = None
 
     async def connect(self) -> float:
         t0 = time.perf_counter()
@@ -151,19 +143,19 @@ class GoveeLanLight:
         if self._pending_double_send and not self._pending_double_send.done():
             try:
                 await asyncio.wait_for(asyncio.shield(self._pending_double_send), timeout=self.double_send_delay + 0.05)
-            except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
+            except (TimeoutError, asyncio.CancelledError, Exception):
                 self._pending_double_send.cancel()
             self._pending_double_send = None
         self._device.close()
         return 0.0
 
-    async def flush_double_send(self, timeout: Optional[float] = None) -> None:
+    async def flush_double_send(self, timeout: float | None = None) -> None:
         """Wait for any pending double-send second packet to complete."""
         if self._pending_double_send and not self._pending_double_send.done():
             to = timeout if timeout is not None else (self.double_send_delay + 0.05)
             try:
                 await asyncio.wait_for(asyncio.shield(self._pending_double_send), timeout=to)
-            except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
+            except (TimeoutError, asyncio.CancelledError, Exception):
                 pass
 
     async def turn_on(self) -> float:
@@ -273,7 +265,7 @@ class H6076BleLight:
 
     def __init__(
         self,
-        target: Union[str, BLEDevice],
+        target: str | BLEDevice,
         name: str = "Govee H6076 Floor Lamp (BLE)",
         short_name: str = "H6076-BLE",
         connect_timeout: float = 10.0,
@@ -348,7 +340,7 @@ class GoveeBleLight:
 
     def __init__(
         self,
-        target: Union[str, BLEDevice],
+        target: str | BLEDevice,
         name: str = "Govee H617A LED Strip",
         short_name: str = "H617A",
         connect_timeout: float = 10.0,
@@ -461,7 +453,7 @@ class ZenggeBleLight:
 
     def __init__(
         self,
-        target: Union[str, BLEDevice],
+        target: str | BLEDevice,
         name: str = "ZENGGE Sunset Projector",
         short_name: str = "ZENGGE",
         connect_timeout: float = 10.0,
@@ -513,7 +505,7 @@ class ZenggeBleLight:
     async def turn_off(self) -> float:
         return await self._device.turn_off()
 
-    async def set_color(self, r: int, g: int, b: int, brightness: Optional[int] = None) -> float:
+    async def set_color(self, r: int, g: int, b: int, brightness: int | None = None) -> float:
         """
         Set color with persistent or explicit brightness.
 
@@ -538,7 +530,7 @@ class MockUnifiedLight:
         self,
         name: str,
         transport: str,
-        short_name: Optional[str] = None,
+        short_name: str | None = None,
         sim_latency_ms: float = 5.0,
         verify: bool = False,
         double_send: bool = False,
@@ -565,7 +557,7 @@ class MockUnifiedLight:
         self.last_brightness: int = 100
         self.last_segment_colors: dict[int, tuple[int, int, int]] = {s: (0, 0, 0) for s in range(1, 8)}
         self.last_color_masks: list[tuple[int, int, int, int]] = []
-        self._pending_double_send: Optional[asyncio.Task] = None
+        self._pending_double_send: asyncio.Task | None = None
 
     async def connect(self) -> float:
         await asyncio.sleep(self.sim_latency_ms / 1000.0)
@@ -588,7 +580,7 @@ class MockUnifiedLight:
         await asyncio.sleep(self.sim_latency_ms / 1000.0)
         return self.sim_latency_ms
 
-    async def set_color(self, r: int, g: int, b: int, brightness: Optional[int] = None) -> float:
+    async def set_color(self, r: int, g: int, b: int, brightness: int | None = None) -> float:
         self.last_color = (r, g, b)
         if brightness is not None:
             self.current_brightness = max(0, min(100, int(brightness)))
@@ -649,9 +641,7 @@ class MockUnifiedLight:
         return self.sim_latency_ms
 
 
-# ---------------------------------------------------------------------------
 # Controller
-# ---------------------------------------------------------------------------
 
 
 class UnifiedLightingController:
@@ -662,14 +652,14 @@ class UnifiedLightingController:
     individual device failures to abort or crash the overall synchronization session.
     """
 
-    def __init__(self, devices: Optional[list[UnifiedLight]] = None) -> None:
+    def __init__(self, devices: list[UnifiedLight] | None = None) -> None:
         self.devices: list[UnifiedLight] = list(devices) if devices else []
 
     def add_device(self, device: UnifiedLight) -> None:
         """Register a lighting device with the controller."""
         self.devices.append(device)
 
-    async def connect_all(self) -> dict[str, tuple[bool, float, Optional[str]]]:
+    async def connect_all(self) -> dict[str, tuple[bool, float, str | None]]:
         """
         Connect to all registered devices concurrently.
 
@@ -678,7 +668,7 @@ class UnifiedLightingController:
         dict mapping device_name -> (success: bool, elapsed_ms: float, error_message: Optional[str])
         """
 
-        async def _connect_device(dev: UnifiedLight) -> tuple[str, bool, float, Optional[str]]:
+        async def _connect_device(dev: UnifiedLight) -> tuple[str, bool, float, str | None]:
             t0 = time.perf_counter()
             try:
                 ms = await dev.connect()
@@ -704,10 +694,10 @@ class UnifiedLightingController:
                         pass
             raise
 
-    async def turn_on_all(self) -> dict[str, tuple[bool, float, Optional[str]]]:
+    async def turn_on_all(self) -> dict[str, tuple[bool, float, str | None]]:
         """Turn on all connected devices concurrently."""
 
-        async def _turn_on(dev: UnifiedLight) -> tuple[str, bool, float, Optional[str]]:
+        async def _turn_on(dev: UnifiedLight) -> tuple[str, bool, float, str | None]:
             if not dev.is_connected:
                 return dev.name, False, 0.0, "Not connected"
             t0 = time.perf_counter()
@@ -736,7 +726,7 @@ class UnifiedLightingController:
         did = dev.device_id.lower()
         return k == sn or k in sn or k in name or k == did
 
-    def get_device(self, key: str) -> Optional[UnifiedLight]:
+    def get_device(self, key: str) -> UnifiedLight | None:
         """Find the first registered device matching key ('h6076', 'h617a', 'zengge', etc.)."""
         for dev in self.devices:
             if self.match_device(dev, key):
@@ -906,7 +896,7 @@ class UnifiedLightingController:
         g: int,
         b: int,
         mask: int,
-    ) -> Optional[DeviceUpdateResult]:
+    ) -> DeviceUpdateResult | None:
         """
         Dispatch a masked RGB color update to a specific device if supported (e.g. H6076).
         Falls back to standard whole-device set_color if the device does not support masks.

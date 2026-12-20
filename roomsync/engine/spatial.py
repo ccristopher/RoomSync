@@ -4,8 +4,9 @@
 leaves headroom over the measured ~116 ms three-color-plus-brightness batch.
 """
 
-from dataclasses import replace
 import math
+from dataclasses import replace
+
 from roomsync.engine.effects import (
     ActiveBloomEffect,
     ActiveCascadeEffect,

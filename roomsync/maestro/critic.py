@@ -1,6 +1,4 @@
 """
-roomsync.maestro.critic
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Dress-Rehearsal Critic & Quantitative Concert Scorecard for RoomSync Maestro.
 
 Two responsibilities:
@@ -16,22 +14,22 @@ Two responsibilities:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
-from typing import Any, Dict, List, Optional, Tuple
+from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
+from roomsync.engine.effects import EFFECT_IMPACT, EffectConfig
+from roomsync.engine.show_model import ChoreographyCue, ChoreographyTimeline, DeviceLightingTarget
 from roomsync.maestro.analyzer import SongMusicalMap
 from roomsync.maestro.color_engine import oklab_distance
 from roomsync.maestro.structure import SongStructurePlan
-from roomsync.engine.effects import EFFECT_IMPACT, EffectConfig
-from roomsync.engine.show_model import ChoreographyCue, ChoreographyTimeline, DeviceLightingTarget
 
 ALL_DEVICES = ("h6076", "h617a", "zengge")
 
 
-def _effect_devices(ec: Optional[EffectConfig]) -> List[str]:
+def _effect_devices(ec: EffectConfig | None) -> list[str]:
     if ec is None or not ec.target_devices:
         return list(ALL_DEVICES)
     if "all" in [d.lower() for d in ec.target_devices]:
@@ -45,16 +43,16 @@ class ShowQualityScorecard:
 
     overall_score: float
     dynamic_arc_score: float
-    musical_alignment_score: Optional[float]
+    musical_alignment_score: float | None
     spatial_choreography_score: float
     color_craft_score: float
     expressive_pacing_score: float
     hardware_cleanliness_score: float
-    metrics: Dict[str, Any] = field(default_factory=dict)
-    strengths: List[str] = field(default_factory=list)
-    warnings: List[str] = field(default_factory=list)
+    metrics: dict[str, Any] = field(default_factory=dict)
+    strengths: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "overall_score": round(self.overall_score, 1),
             "axes": {
@@ -79,10 +77,10 @@ class DressRehearsalCritic:
     def polish(
         self,
         timeline: ChoreographyTimeline,
-        score: Optional[SongMusicalMap] = None,
-        plan: Optional[SongStructurePlan] = None,
-    ) -> Tuple[ChoreographyTimeline, List[str]]:
-        notes: List[str] = []
+        score: SongMusicalMap | None = None,
+        plan: SongStructurePlan | None = None,
+    ) -> tuple[ChoreographyTimeline, list[str]]:
+        notes: list[str] = []
         cues = list(timeline.cues)
         cues.sort(key=lambda c: (round(c.time_s, 4), 1 if c.is_overlay else 0))
 
@@ -133,8 +131,8 @@ class DressRehearsalCritic:
                     tgt.segment_groups = self._sanitize_segment_groups(tgt.segment_groups, dev)
 
         # 3. Collect blackout / drop anticipation windows so nothing intrudes into them
-        protected_windows: List[Tuple[float, float]] = []
-        drop_times: List[float] = []
+        protected_windows: list[tuple[float, float]] = []
+        drop_times: list[float] = []
         for c in cues:
             if c.cue_type == "scene_drop":
                 drop_times.append(c.time_s)
@@ -145,7 +143,7 @@ class DressRehearsalCritic:
                     drop_times.append(c.target_hit_time_s if c.target_hit_time_s is not None else (c.time_s + bd))
 
         # 4. Prune breathing cues that intrude into pre-drop anticipation or drop aftermath
-        filtered: List[ChoreographyCue] = []
+        filtered: list[ChoreographyCue] = []
         pruned_breath = 0
         for c in cues:
             if c.is_subtle_movement:
@@ -164,7 +162,7 @@ class DressRehearsalCritic:
         base_only = [c for c in cues if not (c.is_overlay and c.effect_config is not None)]
         overlays.sort(key=lambda c: c.time_s)
 
-        resolved_overlays: List[ChoreographyCue] = []
+        resolved_overlays: list[ChoreographyCue] = []
         trimmed_count = 0
         dropped_count = 0
 
@@ -218,7 +216,7 @@ class DressRehearsalCritic:
 
         # 6. Respect ScorePreviewCache hard limit (<= 1800 cues)
         if len(final_cues) > 1800:
-            keep: List[ChoreographyCue] = []
+            keep: list[ChoreographyCue] = []
             excess = len(final_cues) - 1800
             for c in final_cues:
                 if excess > 0 and c.is_subtle_movement:
@@ -233,14 +231,14 @@ class DressRehearsalCritic:
 
     @staticmethod
     def _sanitize_segment_groups(
-        groups: List[Tuple[Tuple[int, int, int], int]],
+        groups: list[tuple[tuple[int, int, int], int]],
         dev: str,
-    ) -> Optional[List[Tuple[Tuple[int, int, int], int]]]:
+    ) -> list[tuple[tuple[int, int, int], int]] | None:
         max_mask = 0x7F if dev == "h6076" else (0x7FFF if dev == "h617a" else 0)
         if max_mask == 0 or not groups:
             return None
         used = 0
-        clean: List[Tuple[Tuple[int, int, int], int]] = []
+        clean: list[tuple[tuple[int, int, int], int]] = []
         for col, mask in groups[:3]:
             m = int(mask) & max_mask & (~used)
             if m == 0:
@@ -254,28 +252,26 @@ class DressRehearsalCritic:
             clean.append((rgb, m))
         return clean if clean else None
 
-    # -----------------------------------------------------------------------
     # Quantitative 6-Axis Concert Quality Evaluation (works on V1..V6!)
-    # -----------------------------------------------------------------------
 
     def evaluate(
         self,
         timeline: ChoreographyTimeline,
-        score: Optional[SongMusicalMap] = None,
-        plan: Optional[SongStructurePlan] = None,
+        score: SongMusicalMap | None = None,
+        plan: SongStructurePlan | None = None,
     ) -> ShowQualityScorecard:
         dur = max(1.0, float(timeline.duration_s))
         cues = sorted(timeline.cues, key=lambda c: (c.time_s, 1 if c.is_overlay else 0))
         base_cues = [c for c in cues if not c.is_overlay]
         overlay_cues = [c for c in cues if c.is_overlay and c.effect_config is not None]
 
-        strengths: List[str] = []
-        warnings: List[str] = []
+        strengths: list[str] = []
+        warnings: list[str] = []
 
         # Sample timeline brightness & colors every 1.0s via reconstruct_scene_at
         sample_ts = np.arange(0.0, max(1.0, dur), 1.0)
-        bri_samples: Dict[str, List[int]] = {d: [] for d in ALL_DEVICES}
-        col_samples: Dict[str, List[Tuple[int, int, int]]] = {d: [] for d in ALL_DEVICES}
+        bri_samples: dict[str, list[int]] = {d: [] for d in ALL_DEVICES}
+        col_samples: dict[str, list[tuple[int, int, int]]] = {d: [] for d in ALL_DEVICES}
         for t in sample_ts:
             cols_t, bris_t = timeline.reconstruct_scene_at(float(t), list(ALL_DEVICES))
             for d in ALL_DEVICES:
@@ -287,9 +283,7 @@ class DressRehearsalCritic:
         all_zeng_bri = np.array(bri_samples["zengge"], dtype=np.float64)
         mean_room_bri = (all_hero_bri + all_strip_bri + all_zeng_bri) / 3.0
 
-        # ---------------------------------------------------------------
         # AXIS 1: Dynamic Arc & Headroom Discipline
-        # ---------------------------------------------------------------
         bri_p10 = float(np.percentile(mean_room_bri, 10))
         bri_p95 = float(np.percentile(mean_room_bri, 95))
         bri_range = bri_p95 - bri_p10
@@ -320,9 +314,7 @@ class DressRehearsalCritic:
                 f"True dynamic arc ({bri_p10:.0f}%..{bri_p95:.0f}% range) reserving 100% headroom for late climax."
             )
 
-        # ---------------------------------------------------------------
         # AXIS 2: Metric & Structural Alignment
-        # ---------------------------------------------------------------
         major_cues = [
             c
             for c in cues
@@ -387,9 +379,7 @@ class DressRehearsalCritic:
         elif beat_align_ratio is not None and beat_align_ratio >= 0.85:
             strengths.append(f"{beat_align_ratio * 100:.0f}% of major structural cues locked tightly to musical beats.")
 
-        # ---------------------------------------------------------------
         # AXIS 3: Spatial & Multi-Fixture Choreography
-        # ---------------------------------------------------------------
         seg_base_cues = [c for c in base_cues if any(t.segment_groups for t in c.devices.values())]
         seg_ratio = len(seg_base_cues) / max(1, len(base_cues))
         seg_pts = min(35.0, seg_ratio * 42.0)
@@ -424,10 +414,8 @@ class DressRehearsalCritic:
                 f"Sculpted 3-zone segment gradients on {seg_ratio * 100:.0f}% of base cues + {spatial_features} advanced spatial effect modes."
             )
 
-        # ---------------------------------------------------------------
         # AXIS 4: Color Story & Perceptual Craft
-        # ---------------------------------------------------------------
-        pair_des: List[float] = []
+        pair_des: list[float] = []
         for idx in range(len(sample_ts)):
             c6 = col_samples["h6076"][idx]
             c1 = col_samples["h617a"][idx]
@@ -452,9 +440,7 @@ class DressRehearsalCritic:
         tint_pts = 15.0 if raw_white_impacts <= 1 else max(0.0, 15.0 - (raw_white_impacts - 1) * 5.0)
         color_craft_score = min(100.0, sep_pts + variety_pts + tint_pts)
 
-        # ---------------------------------------------------------------
         # AXIS 5: Expressive Pacing & Non-Clobbering Flow
-        # ---------------------------------------------------------------
         vocab_pts = min(30.0, len(effect_types) * 5.5)
 
         collisions = 0
@@ -499,9 +485,7 @@ class DressRehearsalCritic:
         if breath_clobbers > 0:
             warnings.append(f"Detected {breath_clobbers} breathing clobber event(s) reverting recent scene lifts.")
 
-        # ---------------------------------------------------------------
         # AXIS 6: Hardware / BLE & Cache Cleanliness
-        # ---------------------------------------------------------------
         t0_ok = any(
             not c.is_overlay
             and c.time_s <= 0.05
@@ -585,7 +569,7 @@ class DressRehearsalCritic:
         )
 
     @staticmethod
-    def _bar_intensity_at(score: SongMusicalMap, t: float) -> Optional[float]:
+    def _bar_intensity_at(score: SongMusicalMap, t: float) -> float | None:
         # Match the bar that `t` lands INTO (not the preceding bar ending at `t`!)
         for b in score.bars:
             if b.start_s - 0.08 <= t < b.end_s - 0.08:

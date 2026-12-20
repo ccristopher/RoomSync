@@ -125,7 +125,7 @@ jobs:
           & $py -m pip install -c installer/constraints.txt $wheel
           Push-Location $env:RUNNER_TEMP
           try {
-            & $py -m roomsync.desktop --dry-run --port 0 --smoke-test
+            & $py -m roomsync.desktop --dry-run --port 0 --smoke-test --headless
           } finally {
             Pop-Location
           }

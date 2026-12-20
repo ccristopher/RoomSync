@@ -1,21 +1,15 @@
 # Security Policy
 
-## Security & Privacy Model
+## Security boundaries
 
-RoomSync is a local desktop lighting orchestration engine designed around the following boundaries:
+- The State API (`roomsync/desktop/state_api.py`) binds only to `127.0.0.1`, validates `Host`, `Origin`, and `X-RoomSync-Intent`, and requires a per-process bearer token on mutating requests.
+- WASAPI loopback audio stays in RAM and is never written to disk as raw PCM. Capture stops when generation is turned off and no active sync needs it.
+- Detailed acquisition logs are opt-in (`--generation-evidence-dir`), and local filesystem paths are stripped from State API responses.
+- RoomSync does not download model weights or executable code at runtime.
+- Live hardware sessions hold a shared Windows named mutex (`roomsync/hardware/lock.py`), respect explicit device address overrides, and never unpair Bluetooth devices on error.
 
-- **Loopback-only control API:** The State API (`roomsync/desktop/state_api.py`) binds exclusively to `127.0.0.1`, validates `Host`, `Origin`, and `X-RoomSync-Intent` headers, and requires a per-process bearer capability token for mutating control endpoints.
-- **In-memory audio processing:** WASAPI process loopback audio used for content synchronization and opt-in provisional show generation stays in RAM and is never written to disk as raw PCM. Audio capture stops automatically when generation is disabled and no active playback sync requires it.
-- **Opt-in diagnostics:** Detailed acquisition receipts are disabled by default (`--generation-evidence-dir` is opt-in), and local filesystem paths are redacted from State API generation status responses.
-- **Offline model integrity:** RoomSync never downloads ML model weights or external code at runtime.
-- **Hardware isolation:** Live hardware sessions acquire a shared Windows named mutex (`roomsync/hardware/lock.py`), enforce explicit device address matching when configured, and never automatically unpair Bluetooth devices on connection errors.
+## Reporting a vulnerability
 
-## Reporting a Vulnerability
+Please do not open a public issue with exploit details or private logs. Report vulnerabilities privately through **GitHub Security Advisories** ("Report a vulnerability" in the repository's **Security** tab), or contact the maintainer directly. Include a short description, the affected files or endpoints, reproduction steps, and expected impact.
 
-If you discover a security or privacy issue (for example, unauthorized cross-origin access to the loopback State API, unintended filesystem exposure, unsafe device actuation, or privacy leaks):
-
-1. **Do not open a public GitHub issue** with exploit details or private diagnostic logs.
-2. Report the issue privately via **GitHub Security Advisories** ("Report a vulnerability" in the repository's **Security** tab), or contact the repository maintainer directly.
-3. Include a clear description of the issue, affected files or endpoints, reproduction steps, and potential impact.
-
-Reports will be reviewed and addressed on a best-effort basis.
+Reports are reviewed on a best-effort basis.

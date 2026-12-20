@@ -1,11 +1,11 @@
 """Bounded, derived-only artwork handoff. No image, network, or PCM handling."""
 
-from collections import OrderedDict
-from dataclasses import dataclass
 import colorsys
 import hashlib
 import math
 import threading
+from collections import OrderedDict
+from dataclasses import dataclass
 
 IDENTITY_FIELDS = ("track_id", "title", "artist", "album", "duration_ms")
 EXTRACTION = "ambient-supported-pair-v1"

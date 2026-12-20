@@ -1,6 +1,4 @@
 """
-roomsync.maestro.composer
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Maestro Concert Composer: Translates a SongMusicalMap + SongStructurePlan +
 OKLCH ColorStory into a deeply musical, 5-layer Choreographed Light Show.
 
@@ -33,30 +31,10 @@ OKLCH ColorStory into a deeply musical, 5-layer Choreographed Light Show.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
-from roomsync.maestro.analyzer import BarFrame, SongMusicalMap, StopTimePocket
-from roomsync.maestro.color_engine import (
-    ChapterPalette,
-    ColorStory,
-    RGB,
-    shift_oklch,
-)
-from roomsync.maestro.structure import (
-    MusicalSection,
-    ROLE_BREAKDOWN,
-    ROLE_BRIDGE,
-    ROLE_BUILDUP,
-    ROLE_CHORUS,
-    ROLE_CLIMAX,
-    ROLE_INTRO,
-    ROLE_OUTRO,
-    ROLE_POST_CHORUS,
-    ROLE_SOLO,
-    ROLE_VERSE,
-    SongStructurePlan,
-)
 from roomsync.engine.effects import (
     EFFECT_BLOOM,
     EFFECT_CASCADE,
@@ -72,8 +50,29 @@ from roomsync.engine.show_model import (
     ChoreographyTimeline,
     DeviceLightingTarget,
 )
+from roomsync.maestro.analyzer import BarFrame, SongMusicalMap, StopTimePocket
+from roomsync.maestro.color_engine import (
+    RGB,
+    ChapterPalette,
+    ColorStory,
+    shift_oklch,
+)
+from roomsync.maestro.structure import (
+    ROLE_BREAKDOWN,
+    ROLE_BRIDGE,
+    ROLE_BUILDUP,
+    ROLE_CHORUS,
+    ROLE_CLIMAX,
+    ROLE_INTRO,
+    ROLE_OUTRO,
+    ROLE_POST_CHORUS,
+    ROLE_SOLO,
+    ROLE_VERSE,
+    MusicalSection,
+    SongStructurePlan,
+)
 
-ALL_DEVICES: Tuple[str, str, str] = ("h6076", "h617a", "zengge")
+ALL_DEVICES: tuple[str, str, str] = ("h6076", "h617a", "zengge")
 
 
 def _clamp(x: float, lo: float, hi: float) -> float:
@@ -100,7 +99,7 @@ class MaestroComposerConfig:
 class _OverlaySpan:
     start_s: float
     end_s: float
-    devices: Tuple[str, ...]
+    devices: tuple[str, ...]
     priority: int  # 10=climax/pocket impact, 8=drop impact, 6=riser/cascade, 5=pulse/bloom/twinkle, 3=hit
     kind: str
 
@@ -109,7 +108,7 @@ class _EffectLedger:
     """Tracks reserved per-device overlay spans so effects never awkwardly collide."""
 
     def __init__(self) -> None:
-        self.spans: List[_OverlaySpan] = []
+        self.spans: list[_OverlaySpan] = []
 
     def is_free(
         self,
@@ -127,9 +126,9 @@ class _EffectLedger:
                     return False
         return True
 
-    def next_busy_start(self, after_s: float, devices: Sequence[str]) -> Optional[float]:
+    def next_busy_start(self, after_s: float, devices: Sequence[str]) -> float | None:
         dev_set = set(devices)
-        earliest: Optional[float] = None
+        earliest: float | None = None
         for sp in self.spans:
             if sp.start_s >= after_s and dev_set.intersection(sp.devices):
                 if earliest is None or sp.start_s < earliest:
@@ -161,7 +160,7 @@ class MaestroComposer:
     SongMusicalMap, SongStructurePlan, and ColorStory.
     """
 
-    def __init__(self, config: Optional[MaestroComposerConfig] = None) -> None:
+    def __init__(self, config: MaestroComposerConfig | None = None) -> None:
         self.config = config or MaestroComposerConfig()
 
     def compose(
@@ -177,12 +176,12 @@ class MaestroComposer:
         bar = max(1.10, min(4.20, score.grid.bar_period_s))
         dur = max(1.0, score.duration_s)
 
-        base_cues: List[ChoreographyCue] = []
-        overlay_cues: List[ChoreographyCue] = []
+        base_cues: list[ChoreographyCue] = []
+        overlay_cues: list[ChoreographyCue] = []
         ledger = _EffectLedger()
 
         # Precompute evolved ChapterPalette for each section
-        section_palettes: Dict[int, ChapterPalette] = {}
+        section_palettes: dict[int, ChapterPalette] = {}
         for sec in plan.sections:
             section_palettes[sec.index] = story.evolve_for_occurrence(
                 sec.color_chapter,
@@ -194,10 +193,8 @@ class MaestroComposer:
         # (impacts & risers) lock together down to the millisecond!
         arrival_plan = self._plan_arrivals(score, plan, beat, bar)
 
-        # -------------------------------------------------------------------
         # LAYER 1: Architectural Base Scenes, Negative Space, Phrase Lifts,
         #          Buildup Ramps, and Staggered Curtain Call Outro
-        # -------------------------------------------------------------------
         self._compose_base_scenes(
             score=score,
             plan=plan,
@@ -208,9 +205,7 @@ class MaestroComposer:
             out_cues=base_cues,
         )
 
-        # -------------------------------------------------------------------
         # LAYER 2: Stop-Time Pockets & Earned 3-Tier Impact Hierarchy
-        # -------------------------------------------------------------------
         drop_impact_times = self._compose_impacts_and_pockets(
             score=score,
             plan=plan,
@@ -222,10 +217,8 @@ class MaestroComposer:
             out_cues=overlay_cues,
         )
 
-        # -------------------------------------------------------------------
         # LAYER 3: Spatial Kinetic Choreography (riser, cascade, pulse,
         #          twinkle, lyrical blooms)
-        # -------------------------------------------------------------------
         self._compose_spatial_kinetics(
             score=score,
             plan=plan,
@@ -237,9 +230,7 @@ class MaestroComposer:
             out_cues=overlay_cues,
         )
 
-        # -------------------------------------------------------------------
         # LAYER 4: Timbre-Aware & Stereo-Mapped Musical Hits
-        # -------------------------------------------------------------------
         self._compose_musical_hits(
             score=score,
             plan=plan,
@@ -251,9 +242,7 @@ class MaestroComposer:
             out_cues=overlay_cues,
         )
 
-        # -------------------------------------------------------------------
         # LAYER 5: Non-Clobbering Phrase-Locked Living Breathing
-        # -------------------------------------------------------------------
         if self.config.enable_breathing:
             self._compose_living_breathing(
                 score=score,
@@ -282,7 +271,7 @@ class MaestroComposer:
         ]
 
         # Compact, informative concert metadata (strictly < 15 KB — zero decision bloat!)
-        metadata: Dict[str, Any] = {
+        metadata: dict[str, Any] = {
             "generator": "roomsync_maestro_v6",
             "song_id": song_id or score.title or "maestro_show",
             "palette": story.source,
@@ -315,9 +304,7 @@ class MaestroComposer:
             metadata=metadata,
         )
 
-    # -----------------------------------------------------------------------
     # Arrival & Impact Tier Planning
-    # -----------------------------------------------------------------------
 
     def _plan_arrivals(
         self,
@@ -325,12 +312,12 @@ class MaestroComposer:
         plan: SongStructurePlan,
         beat: float,
         bar: float,
-    ) -> Dict[int, Dict[str, Any]]:
+    ) -> dict[int, dict[str, Any]]:
         """
         Decide how each section enters so base scenes, buildup risers,
         anticipation dips, and drop impacts lock with zero guesswork.
         """
-        arrivals: Dict[int, Dict[str, Any]] = {}
+        arrivals: dict[int, dict[str, Any]] = {}
         last_blackout_s = -99.0
         chorus_drop_count = 0
 
@@ -341,7 +328,7 @@ class MaestroComposer:
                 continue
 
             # Check if a strong Stop-Time Pocket lands right at this section's door
-            door_pocket: Optional[StopTimePocket] = None
+            door_pocket: StopTimePocket | None = None
             if self.config.enable_stop_time_pockets:
                 for pk in score.pockets:
                     if abs(pk.end_s - sec.start_s) <= 1.25 and pk.strength >= 0.40:
@@ -434,15 +421,13 @@ class MaestroComposer:
 
         return arrivals
 
-    # -----------------------------------------------------------------------
     # Fixture Target Builder (Negative Space + Sculpted Segment Gradients)
-    # -----------------------------------------------------------------------
 
     def _fixture_brightness_map(
         self,
         sec: MusicalSection,
         level_scale: float = 1.0,
-    ) -> Dict[str, int]:
+    ) -> dict[str, int]:
         """
         Compute deliberate per-fixture brightness levels implementing
         the section's negative-space architecture and headroom ceiling.
@@ -491,11 +476,11 @@ class MaestroComposer:
     def _build_device_targets(
         self,
         palette: ChapterPalette,
-        brightness_map: Dict[str, int],
+        brightness_map: dict[str, int],
         invert_roles: bool = False,
         color_shift_h: float = 0.0,
         color_shift_l: float = 0.0,
-    ) -> Dict[str, DeviceLightingTarget]:
+    ) -> dict[str, DeviceLightingTarget]:
         c6 = palette.h6076
         c1 = palette.h617a
         cz = palette.zengge
@@ -541,19 +526,17 @@ class MaestroComposer:
             ),
         }
 
-    # -----------------------------------------------------------------------
     # LAYER 1: Architectural Base Scenes
-    # -----------------------------------------------------------------------
 
     def _compose_base_scenes(
         self,
         score: SongMusicalMap,
         plan: SongStructurePlan,
-        section_palettes: Dict[int, ChapterPalette],
-        arrival_plan: Dict[int, Dict[str, Any]],
+        section_palettes: dict[int, ChapterPalette],
+        arrival_plan: dict[int, dict[str, Any]],
         beat: float,
         bar: float,
-        out_cues: List[ChoreographyCue],
+        out_cues: list[ChoreographyCue],
     ) -> None:
         if not plan.sections:
             return
@@ -753,7 +736,7 @@ class MaestroComposer:
         score: SongMusicalMap,
         beat: float,
         bar: float,
-        out_cues: List[ChoreographyCue],
+        out_cues: list[ChoreographyCue],
     ) -> None:
         """
         Theatrical Staggered Curtain Call:
@@ -845,23 +828,21 @@ class MaestroComposer:
             )
         )
 
-    # -----------------------------------------------------------------------
     # LAYER 2: Stop-Time Pockets & Earned 3-Tier Impact Hierarchy
-    # -----------------------------------------------------------------------
 
     def _compose_impacts_and_pockets(
         self,
         score: SongMusicalMap,
         plan: SongStructurePlan,
-        section_palettes: Dict[int, ChapterPalette],
-        arrival_plan: Dict[int, Dict[str, Any]],
+        section_palettes: dict[int, ChapterPalette],
+        arrival_plan: dict[int, dict[str, Any]],
         beat: float,
         bar: float,
         ledger: _EffectLedger,
-        out_cues: List[ChoreographyCue],
-    ) -> List[float]:
-        impact_times: List[float] = []
-        used_pocket_starts: List[float] = []
+        out_cues: list[ChoreographyCue],
+    ) -> list[float]:
+        impact_times: list[float] = []
+        used_pocket_starts: list[float] = []
 
         # 2A. Section Arrival Impacts & Luminous Blooms
         for sec in plan.sections:
@@ -918,7 +899,7 @@ class MaestroComposer:
                 decay = round(_clamp(0.95 * bar, 1.15, 2.15), 3)
                 total_dur = round(ant + hold + decay, 3)
 
-                params: Dict[str, Any] = {
+                params: dict[str, Any] = {
                     "anticipate_blackout": True,
                     "blackout_duration": ant,
                     "hold_duration": hold,
@@ -1037,20 +1018,18 @@ class MaestroComposer:
 
         return impact_times
 
-    # -----------------------------------------------------------------------
     # LAYER 3: Spatial Kinetic Choreography (riser, cascade, pulse, twinkle, bloom)
-    # -----------------------------------------------------------------------
 
     def _compose_spatial_kinetics(
         self,
         score: SongMusicalMap,
         plan: SongStructurePlan,
-        section_palettes: Dict[int, ChapterPalette],
-        arrival_plan: Dict[int, Dict[str, Any]],
+        section_palettes: dict[int, ChapterPalette],
+        arrival_plan: dict[int, dict[str, Any]],
         beat: float,
         bar: float,
         ledger: _EffectLedger,
-        out_cues: List[ChoreographyCue],
+        out_cues: list[ChoreographyCue],
     ) -> None:
         chorus_pulse_idx = 0
 
@@ -1242,7 +1221,7 @@ class MaestroComposer:
             # 3E. Lyrical OKLCH Bloom Swells inside Verses / Bridges / Post-Choruses
             elif sec.role in (ROLE_VERSE, ROLE_BRIDGE, ROLE_POST_CHORUS) and sec.duration_s >= 9.0:
                 sec_bars = score.bars[sec.start_bar : sec.end_bar]
-                best_bar: Optional[BarFrame] = None
+                best_bar: BarFrame | None = None
                 best_gain = 0.04
                 for bi in range(1, len(sec_bars) - 1):
                     gain = sec_bars[bi].composite_intensity - sec_bars[bi - 1].composite_intensity
@@ -1284,20 +1263,18 @@ class MaestroComposer:
                             )
                             ledger.reserve(b_start, b_start + b_dur, ALL_DEVICES, priority=5, kind="bloom")
 
-    # -----------------------------------------------------------------------
     # LAYER 4: Timbre-Aware & Stereo-Mapped Musical Hits
-    # -----------------------------------------------------------------------
 
     def _compose_musical_hits(
         self,
         score: SongMusicalMap,
         plan: SongStructurePlan,
-        section_palettes: Dict[int, ChapterPalette],
-        drop_impact_times: List[float],
+        section_palettes: dict[int, ChapterPalette],
+        drop_impact_times: list[float],
         beat: float,
         bar: float,
         ledger: _EffectLedger,
-        out_cues: List[ChoreographyCue],
+        out_cues: list[ChoreographyCue],
     ) -> None:
         density = (self.config.density or "concert").strip().lower()
         if density == "sparse":
@@ -1319,7 +1296,7 @@ class MaestroComposer:
             reverse=True,
         )
 
-        chosen_times: List[float] = []
+        chosen_times: list[float] = []
         snare_side_toggle = 0
         last_timbre = ""
         consec_same_timbre = 0
@@ -1425,16 +1402,14 @@ class MaestroComposer:
             ledger.reserve(hit.time_s, hit.time_s + hit_dur, devs, priority=3, kind=f"hit:{hit.timbre}")
             chosen_times.append(hit.time_s)
 
-    # -----------------------------------------------------------------------
     # LAYER 5: Non-Clobbering Phrase-Locked Living Breathing
-    # -----------------------------------------------------------------------
 
     def _compose_living_breathing(
         self,
         score: SongMusicalMap,
         plan: SongStructurePlan,
-        section_palettes: Dict[int, ChapterPalette],
-        base_cues: List[ChoreographyCue],
+        section_palettes: dict[int, ChapterPalette],
+        base_cues: list[ChoreographyCue],
         ledger: _EffectLedger,
         beat: float,
         bar: float,
@@ -1450,10 +1425,10 @@ class MaestroComposer:
 
         def running_state_at(
             t: float,
-        ) -> Tuple[Dict[str, RGB], Dict[str, int], Dict[str, Optional[List[Tuple[RGB, int]]]]]:
-            cols: Dict[str, RGB] = {"h6076": (100, 120, 200), "h617a": (80, 100, 180), "zengge": (60, 80, 150)}
-            bris: Dict[str, int] = {"h6076": 40, "h617a": 35, "zengge": 30}
-            segs: Dict[str, Optional[List[Tuple[RGB, int]]]] = {"h6076": None, "h617a": None, "zengge": None}
+        ) -> tuple[dict[str, RGB], dict[str, int], dict[str, list[tuple[RGB, int]] | None]]:
+            cols: dict[str, RGB] = {"h6076": (100, 120, 200), "h617a": (80, 100, 180), "zengge": (60, 80, 150)}
+            bris: dict[str, int] = {"h6076": 40, "h617a": 35, "zengge": 30}
+            segs: dict[str, list[tuple[RGB, int]] | None] = {"h6076": None, "h617a": None, "zengge": None}
             for c in base_sorted:
                 if c.time_s > t + 1e-4:
                     break
@@ -1467,7 +1442,7 @@ class MaestroComposer:
             return cols, bris, segs
 
         base_times = [c.time_s for c in base_sorted]
-        breath_cues: List[ChoreographyCue] = []
+        breath_cues: list[ChoreographyCue] = []
         phrase_bars = 2 if bar >= 2.2 else 4
         phase_sign = 1.0
 
@@ -1499,7 +1474,7 @@ class MaestroComposer:
 
                 # True ZENGGE Counter-Breathing in symmetric full-spectrum OKLCH,
                 # preserving each fixture's intentional negative-space operating band!
-                new_targets: Dict[str, DeviceLightingTarget] = {}
+                new_targets: dict[str, DeviceLightingTarget] = {}
                 for dev in ALL_DEVICES:
                     cur_c = cols[dev]
                     cur_b = bris[dev]
@@ -1533,12 +1508,10 @@ class MaestroComposer:
 
         base_cues.extend(breath_cues)
 
-    # -----------------------------------------------------------------------
     # Helpers
-    # -----------------------------------------------------------------------
 
     @staticmethod
-    def _section_at(plan: SongStructurePlan, t: float) -> Optional[MusicalSection]:
+    def _section_at(plan: SongStructurePlan, t: float) -> MusicalSection | None:
         for s in plan.sections:
             if s.start_s - 0.05 <= t < s.end_s + 0.05:
                 return s

@@ -7,14 +7,14 @@ WASAPI device position. Raw integer outputs stay attached to every PCM packet.
 
 from __future__ import annotations
 
-from array import array
 import ctypes as C
-from dataclasses import asdict, dataclass
 import math
 import re
 import threading
 import time
 import uuid
+from array import array
+from dataclasses import asdict, dataclass
 
 from roomsync.audio.loopback import ProcessLoopbackCapture
 

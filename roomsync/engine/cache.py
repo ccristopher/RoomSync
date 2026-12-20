@@ -1,12 +1,12 @@
 """Exact catalog matching and atomic, derived-only Autopilot show cache."""
 
-from dataclasses import asdict, dataclass
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import tempfile
+from dataclasses import asdict, dataclass
+from pathlib import Path
 
 from roomsync.engine.choreography import ChoreographyTimeline
 

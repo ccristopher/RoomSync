@@ -2,47 +2,40 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import tempfile
 import unittest
-from roomsync.engine.choreography import (
-    DeviceLightingTarget,
-    ChoreographyCue,
-    ChoreographySection,
-    ChoreographyTimeline,
-    DEFAULT_CONCERT_PROTOTYPE_TIMELINE,
-    ChoreographyPlayer,
-    SimulatedClock,
-    MonotonicClock,
-    load_timeline_json,
-    save_timeline_json,
-    format_timeline_preview,
-    resolve_easing,
-)
+
 from roomsync.audio.capture import (
     CiderPlaybackExtrapolator,
 )
-from roomsync.engine.transition import smoothstep, linear
+from roomsync.engine.choreography import (
+    DEFAULT_CONCERT_PROTOTYPE_TIMELINE,
+    ChoreographyCue,
+    ChoreographyPlayer,
+    ChoreographySection,
+    ChoreographyTimeline,
+    DeviceLightingTarget,
+    MonotonicClock,
+    SimulatedClock,
+    format_timeline_preview,
+    load_timeline_json,
+    resolve_easing,
+    save_timeline_json,
+)
+from roomsync.engine.transition import (
+    LightingTransitionEngine,
+    cubic_ease_in_out,
+    interpolate_color,
+    linear,
+    smootherstep,
+    smoothstep,
+)
 from roomsync.hardware.unified import (
     MockUnifiedLight,
     UnifiedLightingController,
 )
-import asyncio
-from roomsync.engine.transition import (
-    smootherstep,
-    cubic_ease_in_out,
-    interpolate_color,
-    LightingTransitionEngine,
-)
-
-# --- test_choreography ---
-
-"""
-tests.test_choreography
-~~~~~~~~~~~~~~~~~~~~~~~
-Unit tests for concert choreography timeline, per-device lighting
-direction, playback scheduler, controllable test clocks, and timing validation.
-"""
 
 
 class TestChoreographyModels(unittest.TestCase):
@@ -571,6 +564,7 @@ class TestChoreographyBleTrafficReduction(unittest.IsolatedAsyncioTestCase):
 
     async def test_effect_skips_redundant_boundary_brightness_and_unchanged_masks(self) -> None:
         from types import SimpleNamespace
+
         from roomsync.engine.effects import EffectConfig, create_active_effect
 
         # Establish 100% brightness and matching H6076 segment cache.
@@ -637,17 +631,6 @@ class TestChoreographyBleTrafficReduction(unittest.IsolatedAsyncioTestCase):
         await self.player._send_effect_device(eff, "h6076", changed)
         self.assertEqual(b_calls, [0])
         self.assertEqual(m_calls, [(10, 20, 30, 0x007F)])
-
-
-# --- test_transition ---
-
-"""
-tests.test_transition
-~~~~~~~~~~~~~~~~~~~~~
-Unit tests for RoomSync Smooth Lighting Transitions & Reusable Animation Foundation.
-Tests color interpolation, exact target guarantees, interruption & redirection,
-redundant frame skipping, non-overlapping writes, overrun handling, and clean shutdown.
-"""
 
 
 class TestEasingAndInterpolation(unittest.TestCase):

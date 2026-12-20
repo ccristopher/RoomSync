@@ -1,6 +1,4 @@
 """
-roomsync.engine.choreography
-~~~~~~~~~~~~~~~~~~~~~
 First Concert Choreography Prototype.
 
 Provides a monotonic timeline playback scheduler with seek handling, pause/resume,
@@ -15,50 +13,51 @@ from __future__ import annotations
 
 import asyncio
 import colorsys
-from dataclasses import dataclass, field, replace
 import logging
 import math
 import time
-from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from typing import Any, Protocol
 
-from roomsync.engine import timing_diagnostics as timing
 from roomsync.audio.capture import CiderPlaybackExtrapolator, PlaybackClockState
-from roomsync.audio.cider import CiderTrack, CiderError
+from roomsync.audio.cider import CiderError, CiderTrack
+from roomsync.engine import timing_diagnostics as timing
 from roomsync.engine.effects import (
-    EffectConfig,
-    ActiveEffect,
     ActiveBloomEffect,
+    ActiveEffect,
     ActiveImpactEffect,
     ActiveSweepEffect,
+    EffectConfig,
     EffectFrame,
     create_active_effect,
 )
-from roomsync.engine.spatial import strip_effect_frame, STRIP_FRAME_INTERVAL, STRIP_MASK
-from roomsync.engine.transition import (
-    smoothstep,
-    interpolate_color,
-)
-from roomsync.hardware.unified import UnifiedLightingController, DeviceUpdateResult
 
 # Re-export show-definition models, constants, and helpers from roomsync.engine.show_model
 from roomsync.engine.show_model import (
-    ROLE_PRIMARY_ATMOSPHERE,
+    DEFAULT_CONCERT_PROTOTYPE_TIMELINE,
+    EASING_MAP,
     ROLE_ACCENT_MOVEMENT,
     ROLE_BACKGROUND_SCENE,
-    EASING_MAP,
-    resolve_easing,
-    DeviceLightingTarget,
+    ROLE_PRIMARY_ATMOSPHERE,
     AccentConfig,
     ChoreographyCue,
     ChoreographySection,
     ChoreographyTimeline,
+    DeviceLightingTarget,
+    find_matching_timeline,
+    format_timeline_preview,
     generate_contrast_accent,
     load_timeline_json,
+    resolve_easing,
     save_timeline_json,
-    find_matching_timeline,
-    DEFAULT_CONCERT_PROTOTYPE_TIMELINE,
-    format_timeline_preview,
 )
+from roomsync.engine.spatial import STRIP_FRAME_INTERVAL, STRIP_MASK, strip_effect_frame
+from roomsync.engine.transition import (
+    interpolate_color,
+    smoothstep,
+)
+from roomsync.hardware.unified import DeviceUpdateResult, UnifiedLightingController
 
 logger = logging.getLogger(__name__)
 
@@ -91,18 +90,18 @@ __all__ = [
 ]
 
 
-def _rgb_distance(a: Tuple[int, int, int], b: Tuple[int, int, int]) -> float:
+def _rgb_distance(a: tuple[int, int, int], b: tuple[int, int, int]) -> float:
     """Euclidean RGB distance between two 8-bit colors."""
     return math.sqrt(float(a[0] - b[0]) ** 2 + float(a[1] - b[1]) ** 2 + float(a[2] - b[2]) ** 2)
 
 
 def _lift_and_specular(
-    rgb: Tuple[int, int, int],
+    rgb: tuple[int, int, int],
     *,
     lift_value: float = 1.0,
     specular_blend: float = 0.0,
-    min_saturation: Optional[float] = None,
-) -> Tuple[int, int, int]:
+    min_saturation: float | None = None,
+) -> tuple[int, int, int]:
     """Lift HSV value (and optionally saturation / specular peak) of a palette color."""
     r, g, b = (max(0.0, min(1.0, c / 255.0)) for c in rgb[:3])
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
@@ -122,16 +121,16 @@ def _lift_and_specular(
 
 
 def _select_palette_contrast_color(
-    base_rgb: Tuple[int, int, int],
-    candidates: List[Any],
+    base_rgb: tuple[int, int, int],
+    candidates: list[Any],
     *,
     lift_value: float = 1.0,
     specular_blend: float = 0.30,
     min_dist: float = 110.0,
     boost_pale_sat: bool = False,
-) -> Tuple[int, int, int]:
+) -> tuple[int, int, int]:
     """Pick the highest-priority palette-native color that strongly contrasts with base_rgb."""
-    parsed: List[Tuple[int, int, int]] = []
+    parsed: list[tuple[int, int, int]] = []
     for raw in candidates:
         if raw is not None and len(raw) >= 3:
             parsed.append(
@@ -149,7 +148,7 @@ def _select_palette_contrast_color(
     pale_base = boost_pale_sat and bv > 0.78 and bs < 0.35
     eff_specular = 0.0 if pale_base else specular_blend
 
-    transformed: List[Tuple[int, int, int]] = []
+    transformed: list[tuple[int, int, int]] = []
     for c in parsed:
         if pale_base:
             cr, cg, cb = (max(0.0, min(1.0, ch / 255.0)) for ch in c)
@@ -183,9 +182,7 @@ def _select_palette_contrast_color(
     return chosen
 
 
-# ---------------------------------------------------------------------------
 # Timeline Clocks (Monotonic, Simulated, and Cider)
-# ---------------------------------------------------------------------------
 
 
 class TimelineClock(Protocol):
@@ -288,11 +285,11 @@ class CiderTimelineClock:
 
     def __init__(
         self,
-        cider_client: Optional[Any] = None,
-        expected_track_id: Optional[str] = None,
-        expected_title: Optional[str] = None,
-        expected_artist: Optional[str] = None,
-        timeline: Optional[ChoreographyTimeline] = None,
+        cider_client: Any | None = None,
+        expected_track_id: str | None = None,
+        expected_title: str | None = None,
+        expected_artist: str | None = None,
+        timeline: ChoreographyTimeline | None = None,
         seek_threshold_s: float = 0.5,
     ) -> None:
         self.cider_client = cider_client
@@ -309,13 +306,13 @@ class CiderTimelineClock:
         if timeline and not self.expected_track_id and timeline.metadata.get("track_id"):
             self.expected_track_id = str(timeline.metadata["track_id"])
 
-        self.current_track: Optional[CiderTrack] = None
-        self.current_clock_state: Optional[PlaybackClockState] = None
+        self.current_track: CiderTrack | None = None
+        self.current_clock_state: PlaybackClockState | None = None
         self._seek_detected: bool = False
-        self._polling_task: Optional[asyncio.Task] = None
+        self._polling_task: asyncio.Task | None = None
         self._polling_stop = asyncio.Event()
 
-    def current_time(self, now_perf: Optional[float] = None) -> float:
+    def current_time(self, now_perf: float | None = None) -> float:
         """Current extrapolated playback position in track seconds."""
         return self.extrapolator.get_position(now_perf=now_perf)
 
@@ -364,8 +361,8 @@ class CiderTimelineClock:
 
     def update_from_track(
         self,
-        track: Optional[CiderTrack],
-        now_perf: Optional[float] = None,
+        track: CiderTrack | None,
+        now_perf: float | None = None,
     ) -> PlaybackClockState:
         """
         Ingest a CiderTrack sample and update monotonic extrapolation state.
@@ -425,7 +422,7 @@ class CiderTimelineClock:
             )
         return clock_state
 
-    async def poll_once(self) -> Optional[PlaybackClockState]:
+    async def poll_once(self) -> PlaybackClockState | None:
         """Poll Cider once asynchronously without blocking the event loop."""
         if not self.cider_client:
             return None
@@ -458,7 +455,7 @@ class CiderTimelineClock:
             await self.poll_once()
             try:
                 await asyncio.wait_for(self._polling_stop.wait(), timeout=interval_s)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
 
     def start_polling(self, interval_s: float = 0.25) -> None:
@@ -475,9 +472,7 @@ class CiderTimelineClock:
         self._polling_task = None
 
 
-# ---------------------------------------------------------------------------
 # Choreography Player / Timeline Scheduler
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -510,10 +505,10 @@ class ActiveAccent:
     decay_s: float = 0.35
     decay_easing: Callable[[float], float] = smoothstep
     accent_hz: float = 8.0
-    accent_colors: Dict[str, Tuple[int, int, int]] = field(default_factory=dict)
-    accent_brightness: Dict[str, int] = field(default_factory=dict)
-    base_colors: Dict[str, Tuple[int, int, int]] = field(default_factory=dict)
-    base_brightness: Dict[str, int] = field(default_factory=dict)
+    accent_colors: dict[str, tuple[int, int, int]] = field(default_factory=dict)
+    accent_brightness: dict[str, int] = field(default_factory=dict)
+    base_colors: dict[str, tuple[int, int, int]] = field(default_factory=dict)
+    base_brightness: dict[str, int] = field(default_factory=dict)
     last_decay_dispatch_wall: float = 0.0
     last_decay_dispatch_track: float = 0.0
     attack_pending: bool = True
@@ -537,11 +532,11 @@ class ChoreographyPlayer:
         self,
         timeline: ChoreographyTimeline,
         controller: UnifiedLightingController,
-        clock: Optional[TimelineClock] = None,
+        clock: TimelineClock | None = None,
         transition_hz: float = 4.0,
         enable_brightness: bool = True,
-        on_cue: Optional[Callable[[ChoreographyCue], None]] = None,
-        on_frame: Optional[Callable[[Dict[str, Tuple[int, int, int]]], None]] = None,
+        on_cue: Callable[[ChoreographyCue], None] | None = None,
+        on_frame: Callable[[dict[str, tuple[int, int, int]]], None] | None = None,
     ) -> None:
         self.timeline = timeline
         self.controller = controller
@@ -561,9 +556,9 @@ class ChoreographyPlayer:
         self._last_evaluated_time: float = -1.0
         self._last_cue_idx: int = -1
         self._scene_pending = False
-        self._pending_scene_brightness: Dict[str, int] = {}
+        self._pending_scene_brightness: dict[str, int] = {}
         self._pending_scene_devices = set()
-        self._step_time_override: Optional[float] = None
+        self._step_time_override: float | None = None
         self._step_interrupted = False
         self._refresh_song = 0.0
         self._refresh_mono = 0.0
@@ -575,21 +570,21 @@ class ChoreographyPlayer:
 
         # Active transition state per device
         # dev_key -> current applied color
-        self._current_colors: Dict[str, Tuple[int, int, int]] = {}
+        self._current_colors: dict[str, tuple[int, int, int]] = {}
         # dev_key -> target color
-        self._target_colors: Dict[str, Tuple[int, int, int]] = {}
+        self._target_colors: dict[str, tuple[int, int, int]] = {}
         # dev_key -> start color for active transition
-        self._start_colors: Dict[str, Tuple[int, int, int]] = {}
+        self._start_colors: dict[str, tuple[int, int, int]] = {}
         # dev_key -> current brightness on hardware
-        self._current_brightness: Dict[str, int] = {}
+        self._current_brightness: dict[str, int] = {}
         # dev_key -> underlying persistent scene brightness (unaffected by temporary accent overlays)
-        self._base_brightness: Dict[str, int] = {}
+        self._base_brightness: dict[str, int] = {}
         # dev_key -> start brightness for active gradual transition
-        self._start_brightness: Dict[str, int] = {}
+        self._start_brightness: dict[str, int] = {}
         # dev_key -> devices whose brightness is actively interpolating during current transition
         self._transitioning_brightness_devices: set[str] = set()
         # dev_key -> optional sculpted segment_groups [(rgb, mask), ...] for current persistent base scene
-        self._target_segment_groups: Dict[str, Optional[List[Tuple[Tuple[int, int, int], int]]]] = {}
+        self._target_segment_groups: dict[str, list[tuple[tuple[int, int, int], int]] | None] = {}
 
         self._active_transition_start: float = 0.0
         self._active_transition_duration: float = 0.0
@@ -599,18 +594,16 @@ class ChoreographyPlayer:
         self._last_dispatch_track_time: float = 0.0
 
         # Active musical accent overlay state
-        self._active_accent: Optional[ActiveAccent] = None
+        self._active_accent: ActiveAccent | None = None
         # Active expressive lighting effects
-        self._active_effects: List[ActiveEffect] = []
+        self._active_effects: list[ActiveEffect] = []
 
         # Known device roles / keys
         self._device_keys = ["h6076", "h617a", "zengge"]
 
-    # -----------------------------------------------------------------------
     # Step Evaluation (called by update loop or external clock)
-    # -----------------------------------------------------------------------
 
-    async def step(self, current_time_s: Optional[float] = None) -> PlayerTelemetry:
+    async def step(self, current_time_s: float | None = None) -> PlayerTelemetry:
         """
         Evaluate and dispatch a single timeline step at the current clock time.
         Safe for both real-time loop execution and deterministic test stepping.
@@ -748,7 +741,7 @@ class ChoreographyPlayer:
         self._pending_scene_brightness.clear()
         self._pending_scene_devices.clear()
 
-    async def _dispatch_base_segment_groups(self, devices: List[str]) -> None:
+    async def _dispatch_base_segment_groups(self, devices: list[str]) -> None:
         """Apply optional sculpted base-scene segment_groups on H6076 and segment-enabled H617A."""
         for dev in devices:
             groups = self._target_segment_groups.get(dev)
@@ -775,7 +768,7 @@ class ChoreographyPlayer:
         # Generic/offline clocks have no track identity to validate.
         return not hasattr(self.clock, "is_track_matched") or self.clock.is_track_matched()
 
-    def _execution_time(self) -> Optional[float]:
+    def _execution_time(self) -> float | None:
         """Fresh song time, or stop submitting work after a playback discontinuity."""
         if self._step_interrupted:
             return None
@@ -992,13 +985,13 @@ class ChoreographyPlayer:
         clamped_progress = max(0.0, min(1.0, decay_progress))
         ease_val = acc.decay_easing(clamped_progress)
 
-        decay_colors: Dict[str, Tuple[int, int, int]] = {}
+        decay_colors: dict[str, tuple[int, int, int]] = {}
         for dev in self._device_keys:
             start_col = acc.accent_colors.get(dev, (255, 255, 255))
             target_col = base_colors.get(dev, (0, 0, 0))
             decay_colors[dev] = interpolate_color(start_col, target_col, clamped_progress, acc.decay_easing)
 
-        decay_brightness: Dict[str, int] = {}
+        decay_brightness: dict[str, int] = {}
         if self.enable_brightness:
             for dev in self._device_keys:
                 start_b = acc.accent_brightness.get(dev, 100)
@@ -1052,7 +1045,7 @@ class ChoreographyPlayer:
         # 2. Preemption & Overlap Resolution:
         # If any existing active effect targets overlapping devices, cleanly remove/preempt it
         targets = {d.strip().lower() for d in cfg.target_devices}
-        surviving: List[ActiveEffect] = []
+        surviving: list[ActiveEffect] = []
         for existing in self._active_effects:
             overlap = any(
                 existing.targets_device(d) and ("all" in targets or "*" in targets or d in targets)
@@ -1291,7 +1284,7 @@ class ChoreographyPlayer:
         if eff.is_complete(t):
             colors = {d: base_c.get(d, (0, 0, 0)) for d in self._device_keys if eff.targets_device(d)}
             levels = {d: base_b.get(d, 40) for d in colors}
-            masks: Dict[str, List[Tuple[Tuple[int, int, int], int]]] = {}
+            masks: dict[str, list[tuple[tuple[int, int, int], int]]] = {}
             if "h6076" in colors:
                 h6076_groups = self._target_segment_groups.get("h6076")
                 masks["h6076"] = list(h6076_groups[:3]) if h6076_groups else [(colors["h6076"], 0x007F)]
@@ -1566,7 +1559,7 @@ class ChoreographyPlayer:
             self._current_colors["h617a"] = desired[0]
         return not changes, self._effect_phase(eff, t)
 
-    def _get_current_base_state(self, t: float) -> Tuple[Dict[str, Tuple[int, int, int]], Dict[str, int]]:
+    def _get_current_base_state(self, t: float) -> tuple[dict[str, tuple[int, int, int]], dict[str, int]]:
         """
         Return the current target RGB colors and brightness of the underlying scene at track time t.
         Preserves in-flight scene transitions without being corrupted by accent overlays.
@@ -1576,8 +1569,8 @@ class ChoreographyPlayer:
             elapsed = t - self._active_transition_start
             progress = max(0.0, min(1.0, elapsed / dur)) if dur > 0.0 else 1.0
             eased = max(0.0, min(1.0, float(self._active_transition_easing(progress))))
-            colors: Dict[str, Tuple[int, int, int]] = {}
-            brightness: Dict[str, int] = dict(self._base_brightness)
+            colors: dict[str, tuple[int, int, int]] = {}
+            brightness: dict[str, int] = dict(self._base_brightness)
             for dev in self._device_keys:
                 start_c = self._start_colors.get(dev, (0, 0, 0))
                 tgt_c = self._target_colors.get(dev, start_c)
@@ -1603,9 +1596,9 @@ class ChoreographyPlayer:
         transition_s = cue.transition_s
 
         # Determine target colors, brightness, and optional sculpted segment_groups for each role
-        new_targets: Dict[str, Tuple[int, int, int]] = {}
-        new_brightness: Dict[str, int] = {}
-        new_segment_groups: Dict[str, Optional[List[Tuple[Tuple[int, int, int], int]]]] = {}
+        new_targets: dict[str, tuple[int, int, int]] = {}
+        new_brightness: dict[str, int] = {}
+        new_segment_groups: dict[str, list[tuple[tuple[int, int, int], int]] | None] = {}
 
         # 1. Check if 'all' target is defined
         if "all" in cue.devices:
@@ -1652,7 +1645,7 @@ class ChoreographyPlayer:
         self.telemetry.is_transitioning = self._is_transitioning
         # Transmit after all due cues and active overlays determine ownership.
 
-    async def _dispatch_transition_frame(self, t: float, device_subset: Optional[List[str]] = None) -> None:
+    async def _dispatch_transition_frame(self, t: float, device_subset: list[str] | None = None) -> None:
         if not timing.enabled():
             await self._dispatch_transition_frame_inner(t, device_subset)
             return
@@ -1669,7 +1662,7 @@ class ChoreographyPlayer:
             timing.emit("transition_frame_check")
             await self._dispatch_transition_frame_inner(t, device_subset)
 
-    async def _dispatch_transition_frame_inner(self, t: float, device_subset: Optional[List[str]] = None) -> None:
+    async def _dispatch_transition_frame_inner(self, t: float, device_subset: list[str] | None = None) -> None:
         """Interpolate per-device colors at timeline time t and dispatch if interval elapsed."""
         dur = self._active_transition_duration
         if dur <= 0.0:
@@ -1688,8 +1681,8 @@ class ChoreographyPlayer:
 
         # Calculate interpolated colors and smooth brightness per device
         eased_p = max(0.0, min(1.0, float(self._active_transition_easing(progress))))
-        interpolated: Dict[str, Tuple[int, int, int]] = {}
-        interp_brightness: Dict[str, int] = {}
+        interpolated: dict[str, tuple[int, int, int]] = {}
+        interp_brightness: dict[str, int] = {}
         for dev_key in target_devs:
             start_col = self._start_colors.get(dev_key, (0, 0, 0))
             tgt_col = self._target_colors.get(dev_key, start_col)
@@ -1708,7 +1701,7 @@ class ChoreographyPlayer:
                     interp_brightness[dev_key] = val
 
         # Check for redundant frame skipping
-        colors_to_send: Dict[str, Tuple[int, int, int]] = {}
+        colors_to_send: dict[str, tuple[int, int, int]] = {}
         for dev_key, col in interpolated.items():
             if col != self._current_colors.get(dev_key) or progress >= 1.0:
                 colors_to_send[dev_key] = col
@@ -1740,7 +1733,7 @@ class ChoreographyPlayer:
             self.telemetry.is_transitioning = False
             await self._dispatch_base_segment_groups(list(target_devs))
 
-    async def _dispatch_target_colors(self, colors: Dict[str, Tuple[int, int, int]]) -> List[DeviceUpdateResult]:
+    async def _dispatch_target_colors(self, colors: dict[str, tuple[int, int, int]]) -> list[DeviceUpdateResult]:
         """Dispatch color mapping concurrently across registered devices."""
         t0 = time.perf_counter()
         results = await self.controller.set_colors(colors)
@@ -1837,8 +1830,8 @@ class ChoreographyPlayer:
                 self._start_colors = prior_colors
 
                 # Final target colors & brightness for this transition
-                cue_targets: Dict[str, Tuple[int, int, int]] = dict(recon_colors)
-                cue_target_b: Dict[str, int] = dict(recon_brightness)
+                cue_targets: dict[str, tuple[int, int, int]] = dict(recon_colors)
+                cue_target_b: dict[str, int] = dict(recon_brightness)
                 if "all" in active_cue.devices:
                     for d in self._device_keys:
                         cue_targets[d] = active_cue.devices["all"].color
@@ -1882,9 +1875,7 @@ class ChoreographyPlayer:
         if not self._is_transitioning:
             await self._dispatch_base_segment_groups(list(recon_colors.keys()))
 
-    # -----------------------------------------------------------------------
     # Continuous Playback Loop
-    # -----------------------------------------------------------------------
 
     async def play_to_completion(self, poll_interval_s: float = 0.05) -> None:
         """Run continuous real-time playback until timeline duration is reached."""

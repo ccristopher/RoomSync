@@ -6,13 +6,10 @@ certified song waveform, and no caller may save it or promote it to a profile.
 
 from __future__ import annotations
 
-from collections import deque
-from dataclasses import asdict, dataclass
 import hashlib
 import http.client
 import json
 import math
-from pathlib import Path
 import queue
 import socket
 import threading
@@ -20,12 +17,15 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import deque
+from dataclasses import asdict, dataclass
+from pathlib import Path
 
+from roomsync.audio.cider import CiderClient
+from roomsync.audio.continuity import TICKS_PER_SECOND, ProcessContinuityError, ProcessQpcCapture, ProcessQpcContinuity
+from roomsync.audio.loopback import process_snapshot, select_cider_tree
 from roomsync.engine.cache import TrackIdentity
 from roomsync.engine.choreography import CiderTimelineClock
-from roomsync.audio.cider import CiderClient
-from roomsync.audio.continuity import ProcessQpcCapture, ProcessQpcContinuity, ProcessContinuityError, TICKS_PER_SECOND
-from roomsync.audio.loopback import process_snapshot, select_cider_tree
 
 MAX_SONG_DURATION_S = 480
 MAX_SONG_S = float(MAX_SONG_DURATION_S)

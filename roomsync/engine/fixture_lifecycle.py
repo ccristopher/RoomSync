@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import math
 import time
-from typing import Any, Dict, Tuple
+from typing import Any
 
 
 class FixtureConnectionManager:
@@ -18,8 +18,8 @@ class FixtureConnectionManager:
 
     def __init__(self, owner: Any) -> None:
         self.owner = owner
-        self.startup_tasks: Dict[str, asyncio.Task] = {}
-        self.active_tasks: Dict[str, Tuple[asyncio.Task, Any, dict, Any]] = {}
+        self.startup_tasks: dict[str, asyncio.Task] = {}
+        self.active_tasks: dict[str, tuple[asyncio.Task, Any, dict, Any]] = {}
 
     async def _change_connection(self, device: Any, connected: bool, startup: Any) -> None:
         # Drain even a driver that finishes connecting after cancellation.

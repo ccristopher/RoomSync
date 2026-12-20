@@ -6,19 +6,20 @@ and a local anonymous pipe. Only derived shows/sign fingerprints are cached.
 
 from __future__ import annotations
 
-from dataclasses import asdict
 import hashlib
-from importlib.util import find_spec
 import json
 import logging
 import os
-from pathlib import Path
-from roomsync.audio.acquisition import MAX_SONG_DURATION_S
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
+from dataclasses import asdict
+from importlib.util import find_spec
+from pathlib import Path
+
+from roomsync.audio.acquisition import MAX_SONG_DURATION_S
 
 ROOT = Path(__file__).resolve().parents[2]
 INSTALLED = not (ROOT / "pyproject.toml").is_file()
@@ -50,14 +51,16 @@ def analyze_provisional(
     """
     from collections import deque
     from copy import deepcopy
+
     import numpy as np
+
     from roomsync.audio.capture import AudioFeatureExtractor
-    from roomsync.maestro import MaestroConfig, MaestroConcertGenerator
-    from roomsync.audio.feature_recorder import SongFeatureProfile, IncompleteProfileError
-    from roomsync.audio.rich_feature_recorder import RichFeatureProfile, RichAudioFeatureExtractor
+    from roomsync.audio.feature_recorder import IncompleteProfileError, SongFeatureProfile
     from roomsync.audio.profile_integrity import require_profile
     from roomsync.audio.rhythm_analyzer import analyze_waveform_in_memory
+    from roomsync.audio.rich_feature_recorder import RichAudioFeatureExtractor, RichFeatureProfile
     from roomsync.engine.show_model import sanitize_filename
+    from roomsync.maestro import MaestroConcertGenerator, MaestroConfig
 
     if (
         provenance.get("schema") != "approximate-boundary-v1"
@@ -174,14 +177,14 @@ def analyze_provisional(
         key=f"{res.musical_map.dna.tonic_name} {res.musical_map.dna.mode}",
         palette=res.color_story.source,
         palette_selection={
-            "policy": "maestro-oklch-v6",
+            "policy": "maestro-oklch",
             "palette": res.color_story.name,
             "source": res.color_story.source,
             "requested_palette": None,
             "reason": res.color_story.rationale,
         },
         density="concert",
-        authored_via="RoomSync Maestro Concert Generator (V6)",
+        authored_via="RoomSync Maestro",
         palette_coherent_effects=True,
         diagnostic_partial=True,
         executed_director_path="v6",
@@ -546,8 +549,8 @@ def supervised_analysis(
 
 
 def worker():
-    from array import array
     import contextlib
+    from array import array
 
     header = sys.stdin.buffer.readline(65537)
     if len(header) > 65536:

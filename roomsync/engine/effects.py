@@ -1,6 +1,4 @@
 """
-roomsync.engine.effects
-~~~~~~~~~~~~~~~~
 Expressive Concert Lighting Effects.
 
 Provides four reusable, expressive, and artistic concert lighting effects:
@@ -15,25 +13,24 @@ supporting pause, resume, seeking, preemption/interruption, and exact baseline r
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import logging
 import math
 import random
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
 
 from roomsync.engine.transition import (
-    smoothstep,
-    smootherstep,
-    linear,
     cubic_ease_in_out,
     interpolate_color,
+    linear,
+    smootherstep,
+    smoothstep,
 )
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # Constants & Color Palettes
-# ---------------------------------------------------------------------------
 
 EFFECT_BLOOM = "bloom"
 EFFECT_IMPACT = "impact"
@@ -49,7 +46,7 @@ PRESET_ACCENT_FLASH = "accent_flash"
 PRESET_CONCERT_DROP = "concert_drop"
 PRESET_CLIMAX_IMPACT = "climax_impact"
 
-IMPACT_PRESETS: Dict[str, Dict[str, Any]] = {
+IMPACT_PRESETS: dict[str, dict[str, Any]] = {
     PRESET_ACCENT_FLASH: {
         "blackout_duration": 0.0,
         "impact_color": (255, 255, 255),
@@ -100,7 +97,7 @@ ALL_EFFECT_TYPES = [
 ]
 
 # Curated Starlight Palette: Soft whites, pale lavender, muted blue, gentle gold
-STARLIGHT_PALETTE: List[Tuple[int, int, int]] = [
+STARLIGHT_PALETTE: list[tuple[int, int, int]] = [
     (245, 245, 255),  # Pure soft starlight white
     (225, 220, 255),  # Pale celestial lavender
     (210, 235, 255),  # Muted arctic blue
@@ -109,7 +106,7 @@ STARLIGHT_PALETTE: List[Tuple[int, int, int]] = [
 ]
 
 # Named color aliases for easy JSON authoring
-COLOR_ALIASES: Dict[str, Tuple[int, int, int]] = {
+COLOR_ALIASES: dict[str, tuple[int, int, int]] = {
     "white": (255, 255, 255),
     "ice_white": (240, 248, 255),
     "warm_white": (255, 244, 229),
@@ -132,7 +129,7 @@ COLOR_ALIASES: Dict[str, Tuple[int, int, int]] = {
 }
 
 
-def parse_color(val: Any) -> Optional[Tuple[int, int, int]]:
+def parse_color(val: Any) -> tuple[int, int, int] | None:
     """Parse color from list, tuple, hex string, or color name alias."""
     if val is None:
         return None
@@ -185,9 +182,7 @@ def resolve_effect_easing(name: str) -> Callable[[float], float]:
     return smoothstep
 
 
-# ---------------------------------------------------------------------------
 # Effect Configuration Data Model
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -215,16 +210,14 @@ class EffectConfig:
 
     type: str = EFFECT_BLOOM
     duration: float = 3.0
-    target_devices: List[str] = field(default_factory=lambda: ["all"])
+    target_devices: list[str] = field(default_factory=lambda: ["all"])
     intensity: int = 100
-    color: Optional[Tuple[int, int, int]] = None
+    color: tuple[int, int, int] | None = None
     easing: str = "smoothstep"
     preset: str = ""
-    params: Dict[str, Any] = field(default_factory=dict)
+    params: dict[str, Any] = field(default_factory=dict)
 
-    # -----------------------------------------------------------------------
     # Bloom Properties
-    # -----------------------------------------------------------------------
     @property
     def peak_intensity(self) -> int:
         val = self.params.get("peak_intensity")
@@ -233,7 +226,7 @@ class EffectConfig:
         return max(1, min(100, int(self.intensity)))
 
     @property
-    def color_shift(self) -> Optional[Tuple[int, int, int]]:
+    def color_shift(self) -> tuple[int, int, int] | None:
         raw = self.params.get("color_shift")
         if raw is not None:
             return parse_color(raw)
@@ -259,9 +252,7 @@ class EffectConfig:
     def release_ratio(self) -> float:
         return max(0.05, min(0.80, float(self.params.get("release_ratio", 0.40))))
 
-    # -----------------------------------------------------------------------
     # Impact / Blackout Properties
-    # -----------------------------------------------------------------------
     @property
     def blackout_duration(self) -> float:
         if "blackout_duration" in self.params:
@@ -282,7 +273,7 @@ class EffectConfig:
         return max(1, min(100, int(self.intensity)))
 
     @property
-    def impact_color(self) -> Optional[Tuple[int, int, int]]:
+    def impact_color(self) -> tuple[int, int, int] | None:
         raw = self.params.get("impact_color")
         if raw is not None:
             return parse_color(raw)
@@ -332,9 +323,7 @@ class EffectConfig:
             return bool(preset_data.get("anticipate_blackout", False))
         return self.blackout_duration > 0.0
 
-    # -----------------------------------------------------------------------
     # Vertical Color Sweep Properties
-    # -----------------------------------------------------------------------
     @property
     def direction(self) -> str:
         d = str(self.params.get("direction", "up")).strip().lower()
@@ -349,24 +338,22 @@ class EffectConfig:
         return max(0.0, min(1.0, float(self.params.get("trail_decay", 0.5))))
 
     @property
-    def sweep_color(self) -> Tuple[int, int, int]:
+    def sweep_color(self) -> tuple[int, int, int]:
         c = parse_color(self.params.get("color")) or self.color
         return c if c is not None else (0, 240, 255)  # Default Arctic Cyan
 
-    # -----------------------------------------------------------------------
     # Twinkle / Starlight Properties
-    # -----------------------------------------------------------------------
     @property
     def density(self) -> float:
         return max(0.05, min(1.0, float(self.params.get("density", 0.25))))
 
     @property
-    def min_brightness(self) -> Optional[int]:
+    def min_brightness(self) -> int | None:
         val = self.params.get("min_brightness")
         return max(1, min(100, int(val))) if val is not None else None
 
     @property
-    def max_brightness(self) -> Optional[int]:
+    def max_brightness(self) -> int | None:
         val = self.params.get("max_brightness")
         return max(1, min(100, int(val))) if val is not None else None
 
@@ -382,11 +369,9 @@ class EffectConfig:
     def color_variation(self) -> str:
         return str(self.params.get("color_variation", "starlight"))
 
-    # -----------------------------------------------------------------------
     # Serialization
-    # -----------------------------------------------------------------------
-    def to_dict(self) -> Dict[str, Any]:
-        d: Dict[str, Any] = {
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {
             "type": self.type,
             "duration": round(self.duration, 3),
             "target_devices": list(self.target_devices),
@@ -409,7 +394,7 @@ class EffectConfig:
         return d
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> EffectConfig:
+    def from_dict(cls, data: dict[str, Any]) -> EffectConfig:
         eff_type = str(data.get("type", data.get("effect_type", EFFECT_BLOOM))).lower().strip()
         preset = str(data.get("preset", "")).lower().strip()
         if not preset and eff_type in IMPACT_PRESETS:
@@ -500,25 +485,21 @@ class EffectConfig:
         )
 
 
-# ---------------------------------------------------------------------------
 # Effect Evaluation Frame Result
-# ---------------------------------------------------------------------------
 
 
 @dataclass
 class EffectFrame:
     """Evaluated hardware state for a single animation frame of an active effect."""
 
-    whole_device_colors: Dict[str, Tuple[int, int, int]] = field(default_factory=dict)
-    whole_device_brightness: Dict[str, int] = field(default_factory=dict)
+    whole_device_colors: dict[str, tuple[int, int, int]] = field(default_factory=dict)
+    whole_device_brightness: dict[str, int] = field(default_factory=dict)
     # dev_key -> list of (color, mask) writes for segmented devices (e.g. H6076)
-    segment_masks: Dict[str, List[Tuple[Tuple[int, int, int], int]]] = field(default_factory=dict)
+    segment_masks: dict[str, list[tuple[tuple[int, int, int], int]]] = field(default_factory=dict)
     is_complete: bool = False
 
 
-# ---------------------------------------------------------------------------
 # Active Effect Instances
-# ---------------------------------------------------------------------------
 
 
 class ActiveEffect:
@@ -528,8 +509,8 @@ class ActiveEffect:
         self,
         config: EffectConfig,
         start_track_time_s: float,
-        base_colors: Dict[str, Tuple[int, int, int]],
-        base_brightness: Dict[str, int],
+        base_colors: dict[str, tuple[int, int, int]],
+        base_brightness: dict[str, int],
         label: str = "",
     ) -> None:
         self.config = config
@@ -543,7 +524,7 @@ class ActiveEffect:
         self._is_finished: bool = False
 
     @property
-    def target_devices(self) -> List[str]:
+    def target_devices(self) -> list[str]:
         return self.config.target_devices
 
     def targets_device(self, dev_key: str) -> bool:
@@ -560,16 +541,14 @@ class ActiveEffect:
     def evaluate(
         self,
         current_t: float,
-        current_base_colors: Dict[str, Tuple[int, int, int]],
-        current_base_brightness: Dict[str, int],
+        current_base_colors: dict[str, tuple[int, int, int]],
+        current_base_brightness: dict[str, int],
     ) -> EffectFrame:
         """Evaluate effect state at timeline time current_t."""
         raise NotImplementedError
 
 
-# ---------------------------------------------------------------------------
 # Effect 1: Atmospheric Bloom Implementation
-# ---------------------------------------------------------------------------
 
 
 class ActiveBloomEffect(ActiveEffect):
@@ -582,8 +561,8 @@ class ActiveBloomEffect(ActiveEffect):
         self,
         config: EffectConfig,
         start_track_time_s: float,
-        base_colors: Dict[str, Tuple[int, int, int]],
-        base_brightness: Dict[str, int],
+        base_colors: dict[str, tuple[int, int, int]],
+        base_brightness: dict[str, int],
         label: str = "",
     ) -> None:
         super().__init__(config, start_track_time_s, base_colors, base_brightness, label)
@@ -596,11 +575,11 @@ class ActiveBloomEffect(ActiveEffect):
         self.release_ease = resolve_effect_easing(config.release_curve)
 
         # Precompute coordinated peak targets across all three fixture roles
-        self.peak_colors: Dict[str, Tuple[int, int, int]] = {}
-        self.peak_brightness: Dict[str, int] = {}
+        self.peak_colors: dict[str, tuple[int, int, int]] = {}
+        self.peak_brightness: dict[str, int] = {}
 
         raw_dev_peaks = config.params.get("device_peak_colors")
-        parsed_dev_peaks: Dict[str, Tuple[int, int, int]] = {}
+        parsed_dev_peaks: dict[str, tuple[int, int, int]] = {}
         if isinstance(raw_dev_peaks, dict):
             for dev_k, dev_val in raw_dev_peaks.items():
                 parsed = parse_color(dev_val)
@@ -608,7 +587,7 @@ class ActiveBloomEffect(ActiveEffect):
                     parsed_dev_peaks[str(dev_k).lower()] = parsed
 
         raw_dev_intensity = config.params.get("per_device_intensity")
-        dev_intensity: Dict[str, int] = {}
+        dev_intensity: dict[str, int] = {}
         if isinstance(raw_dev_intensity, dict):
             for dev_k, dev_val in raw_dev_intensity.items():
                 try:
@@ -662,8 +641,8 @@ class ActiveBloomEffect(ActiveEffect):
     def evaluate(
         self,
         current_t: float,
-        current_base_colors: Dict[str, Tuple[int, int, int]],
-        current_base_brightness: Dict[str, int],
+        current_base_colors: dict[str, tuple[int, int, int]],
+        current_base_brightness: dict[str, int],
     ) -> EffectFrame:
         elapsed = current_t - self.start_track_time_s
         total_dur = self.duration
@@ -676,8 +655,8 @@ class ActiveBloomEffect(ActiveEffect):
                 is_complete=True,
             )
 
-        frame_colors: Dict[str, Tuple[int, int, int]] = {}
-        frame_brightness: Dict[str, int] = {}
+        frame_colors: dict[str, tuple[int, int, int]] = {}
+        frame_brightness: dict[str, int] = {}
 
         # Determine phase and progress
         if elapsed < self.attack_dur:
@@ -723,9 +702,7 @@ class ActiveBloomEffect(ActiveEffect):
         )
 
 
-# ---------------------------------------------------------------------------
 # Effect 2: Impact / Blackout Implementation
-# ---------------------------------------------------------------------------
 
 
 class ActiveImpactEffect(ActiveEffect):
@@ -740,8 +717,8 @@ class ActiveImpactEffect(ActiveEffect):
         self,
         config: EffectConfig,
         start_track_time_s: float,
-        base_colors: Dict[str, Tuple[int, int, int]],
-        base_brightness: Dict[str, int],
+        base_colors: dict[str, tuple[int, int, int]],
+        base_brightness: dict[str, int],
         label: str = "",
     ) -> None:
         super().__init__(config, start_track_time_s, base_colors, base_brightness, label)
@@ -755,11 +732,11 @@ class ActiveImpactEffect(ActiveEffect):
         self.spatial_shape = str(config.params.get("spatial_shape", "full")).strip().lower()
 
         # Determine contrast-aware impact colors across fixtures
-        self.impact_colors: Dict[str, Tuple[int, int, int]] = {}
-        self.impact_brightness: Dict[str, int] = {}
+        self.impact_colors: dict[str, tuple[int, int, int]] = {}
+        self.impact_brightness: dict[str, int] = {}
 
         device_impact_colors = config.params.get("device_impact_colors")
-        parsed_device_colors: Dict[str, Tuple[int, int, int]] = {}
+        parsed_device_colors: dict[str, tuple[int, int, int]] = {}
         if isinstance(device_impact_colors, dict):
             for dev_k, dev_rgb in device_impact_colors.items():
                 parsed = parse_color(dev_rgb)
@@ -767,7 +744,7 @@ class ActiveImpactEffect(ActiveEffect):
                     parsed_device_colors[str(dev_k).lower()] = parsed
 
         raw_dev_int = config.params.get("per_device_intensity")
-        dev_int: Dict[str, int] = {}
+        dev_int: dict[str, int] = {}
         if isinstance(raw_dev_int, dict):
             for dev_k, dev_val in raw_dev_int.items():
                 try:
@@ -808,8 +785,8 @@ class ActiveImpactEffect(ActiveEffect):
     def evaluate(
         self,
         current_t: float,
-        current_base_colors: Dict[str, Tuple[int, int, int]],
-        current_base_brightness: Dict[str, int],
+        current_base_colors: dict[str, tuple[int, int, int]],
+        current_base_brightness: dict[str, int],
     ) -> EffectFrame:
         elapsed = current_t - self.start_track_time_s
 
@@ -821,8 +798,8 @@ class ActiveImpactEffect(ActiveEffect):
                 is_complete=True,
             )
 
-        frame_colors: Dict[str, Tuple[int, int, int]] = {}
-        frame_brightness: Dict[str, int] = {}
+        frame_colors: dict[str, tuple[int, int, int]] = {}
+        frame_brightness: dict[str, int] = {}
 
         # 1. Blackout Dip Phase
         if self.blackout_dur > 0.0 and elapsed < (self.blackout_dur - 1e-4):
@@ -839,7 +816,7 @@ class ActiveImpactEffect(ActiveEffect):
         # 2. Peak Impact Hold Phase
         impact_elapsed = elapsed - self.blackout_dur
         if impact_elapsed < self.hold_dur:
-            seg_masks: Dict[str, List[Tuple[Tuple[int, int, int], int]]] = {}
+            seg_masks: dict[str, list[tuple[tuple[int, int, int], int]]] = {}
             for dev in ("h6076", "h617a", "zengge"):
                 if self.targets_device(dev):
                     frame_colors[dev] = self.impact_colors.get(dev, (255, 255, 255))
@@ -879,9 +856,7 @@ class ActiveImpactEffect(ActiveEffect):
         )
 
 
-# ---------------------------------------------------------------------------
 # Effect 3: Vertical Color Sweep Implementation
-# ---------------------------------------------------------------------------
 
 
 class ActiveSweepEffect(ActiveEffect):
@@ -895,8 +870,8 @@ class ActiveSweepEffect(ActiveEffect):
         self,
         config: EffectConfig,
         start_track_time_s: float,
-        base_colors: Dict[str, Tuple[int, int, int]],
-        base_brightness: Dict[str, int],
+        base_colors: dict[str, tuple[int, int, int]],
+        base_brightness: dict[str, int],
         label: str = "",
     ) -> None:
         super().__init__(config, start_track_time_s, base_colors, base_brightness, label)
@@ -910,8 +885,8 @@ class ActiveSweepEffect(ActiveEffect):
     def evaluate(
         self,
         current_t: float,
-        current_base_colors: Dict[str, Tuple[int, int, int]],
-        current_base_brightness: Dict[str, int],
+        current_base_colors: dict[str, tuple[int, int, int]],
+        current_base_brightness: dict[str, int],
     ) -> EffectFrame:
         elapsed = current_t - self.start_track_time_s
         total_dur = max(0.1, self.duration)
@@ -955,7 +930,7 @@ class ActiveSweepEffect(ActiveEffect):
             else:
                 base_mask |= 1 << (seg - 1)
 
-        masks: List[Tuple[Tuple[int, int, int], int]] = []
+        masks: list[tuple[tuple[int, int, int], int]] = []
         # If wave mask changed, send updates
         if sweep_mask != self._last_active_mask:
             # Calculate segments that were previously in the sweep but now should restore
@@ -974,9 +949,7 @@ class ActiveSweepEffect(ActiveEffect):
         )
 
 
-# ---------------------------------------------------------------------------
-# Effect 4: Twinkle / Starlight Implementation ✨
-# ---------------------------------------------------------------------------
+# Effect 4: Twinkle / Starlight Implementation
 
 
 @dataclass
@@ -986,13 +959,13 @@ class _StarEvent:
     segment: int
     start_t: float
     duration: float
-    color: Tuple[int, int, int]
+    color: tuple[int, int, int]
     peak_brightness: int
 
 
 class ActiveTwinkleEffect(ActiveEffect):
     """
-    Twinkle / Starlight ✨: Subtle, organic shimmering atmosphere resembling scattered stars.
+    Twinkle / Starlight: Subtle, organic shimmering atmosphere resembling scattered stars.
     Gently brightens and fades individual segments independently with deterministic seeded timing,
     preserving the room's atmospheric color wash without chaotic party strobing.
     """
@@ -1001,8 +974,8 @@ class ActiveTwinkleEffect(ActiveEffect):
         self,
         config: EffectConfig,
         start_track_time_s: float,
-        base_colors: Dict[str, Tuple[int, int, int]],
-        base_brightness: Dict[str, int],
+        base_colors: dict[str, tuple[int, int, int]],
+        base_brightness: dict[str, int],
         label: str = "",
     ) -> None:
         super().__init__(config, start_track_time_s, base_colors, base_brightness, label)
@@ -1010,7 +983,7 @@ class ActiveTwinkleEffect(ActiveEffect):
         self.star_dur = config.twinkle_duration
         self.random_seed = config.random_seed
         self.segment_count = 7
-        self._last_segment_colors: Dict[int, Tuple[int, int, int]] = {}
+        self._last_segment_colors: dict[int, tuple[int, int, int]] = {}
 
         # Base brightness on lamp
         lamp_base_b = base_brightness.get("h6076", 35)
@@ -1019,7 +992,7 @@ class ActiveTwinkleEffect(ActiveEffect):
 
         # Precompute deterministic star schedule
         custom_stars = config.params.get("star_colors")
-        star_palette: List[Tuple[int, int, int]] = []
+        star_palette: list[tuple[int, int, int]] = []
         if isinstance(custom_stars, (list, tuple)):
             for item in custom_stars:
                 parsed = parse_color(item)
@@ -1032,7 +1005,7 @@ class ActiveTwinkleEffect(ActiveEffect):
         rng = random.Random(self.random_seed)
         total_dur = max(0.5, self.duration)
         star_count = max(2, int(total_dur * self.density * 2.5))
-        self.schedule: List[_StarEvent] = []
+        self.schedule: list[_StarEvent] = []
 
         for _ in range(star_count):
             t_start = rng.uniform(0.05, max(0.1, total_dur - self.star_dur * 0.75))
@@ -1054,8 +1027,8 @@ class ActiveTwinkleEffect(ActiveEffect):
     def evaluate(
         self,
         current_t: float,
-        current_base_colors: Dict[str, Tuple[int, int, int]],
-        current_base_brightness: Dict[str, int],
+        current_base_colors: dict[str, tuple[int, int, int]],
+        current_base_brightness: dict[str, int],
     ) -> EffectFrame:
         elapsed = current_t - self.start_track_time_s
         total_dur = self.duration
@@ -1074,7 +1047,7 @@ class ActiveTwinkleEffect(ActiveEffect):
             )
 
         # Find active stars on each segment at elapsed track time
-        current_seg_colors: Dict[int, Tuple[int, int, int]] = {}
+        current_seg_colors: dict[int, tuple[int, int, int]] = {}
         for seg in range(1, self.segment_count + 1):
             current_seg_colors[seg] = lamp_base_c
 
@@ -1096,7 +1069,7 @@ class ActiveTwinkleEffect(ActiveEffect):
                 current_seg_colors[star.segment] = c
 
         # Find changed segments since last frame to minimize BLE writes
-        masks: List[Tuple[Tuple[int, int, int], int]] = []
+        masks: list[tuple[tuple[int, int, int], int]] = []
         for seg, col in current_seg_colors.items():
             if col != self._last_segment_colors.get(seg):
                 masks.append((col, 1 << (seg - 1)))
@@ -1110,9 +1083,7 @@ class ActiveTwinkleEffect(ActiveEffect):
         )
 
 
-# ---------------------------------------------------------------------------
 # Effect 5: Tension Riser (Multi-Fixture Buildup Climber)
-# ---------------------------------------------------------------------------
 
 
 class ActiveRiserEffect(ActiveEffect):
@@ -1129,8 +1100,8 @@ class ActiveRiserEffect(ActiveEffect):
         self,
         config: EffectConfig,
         start_track_time_s: float,
-        base_colors: Dict[str, Tuple[int, int, int]],
-        base_brightness: Dict[str, int],
+        base_colors: dict[str, tuple[int, int, int]],
+        base_brightness: dict[str, int],
         label: str = "",
     ) -> None:
         super().__init__(config, start_track_time_s, base_colors, base_brightness, label)
@@ -1141,7 +1112,7 @@ class ActiveRiserEffect(ActiveEffect):
         self._last_crown_mask = -1
 
         raw_dev_peaks = config.params.get("device_peak_colors")
-        parsed_peaks: Dict[str, Tuple[int, int, int]] = {}
+        parsed_peaks: dict[str, tuple[int, int, int]] = {}
         if isinstance(raw_dev_peaks, dict):
             for k, v in raw_dev_peaks.items():
                 pc = parse_color(v)
@@ -1149,17 +1120,17 @@ class ActiveRiserEffect(ActiveEffect):
                     parsed_peaks[str(k).lower()] = pc
 
         fallback_peak = config.color or (255, 190, 90)
-        self.peak_colors: Dict[str, Tuple[int, int, int]] = {
+        self.peak_colors: dict[str, tuple[int, int, int]] = {
             "h6076": parsed_peaks.get("h6076", fallback_peak),
             "h617a": parsed_peaks.get("h617a", fallback_peak),
             "zengge": parsed_peaks.get("zengge", fallback_peak),
         }
-        self.start_brightness: Dict[str, int] = {
+        self.start_brightness: dict[str, int] = {
             dev: max(8, min(100, int(config.params.get("start_brightness", base_brightness.get(dev, 40)))))
             for dev in ("h6076", "h617a", "zengge")
         }
         peak_target = max(20, min(100, int(config.params.get("peak_brightness", config.intensity))))
-        self.peak_brightness: Dict[str, int] = {
+        self.peak_brightness: dict[str, int] = {
             "h6076": peak_target,
             "h617a": peak_target,
             "zengge": max(20, min(100, int(round(peak_target * 0.92)))),
@@ -1168,8 +1139,8 @@ class ActiveRiserEffect(ActiveEffect):
     def evaluate(
         self,
         current_t: float,
-        current_base_colors: Dict[str, Tuple[int, int, int]],
-        current_base_brightness: Dict[str, int],
+        current_base_colors: dict[str, tuple[int, int, int]],
+        current_base_brightness: dict[str, int],
     ) -> EffectFrame:
         elapsed = current_t - self.start_track_time_s
         total_dur = max(0.1, self.duration)
@@ -1194,9 +1165,9 @@ class ActiveRiserEffect(ActiveEffect):
         # Accelerate tension gently in the second half (quadratic-smooth hybrid)
         e = 0.45 * smoothstep(p) + 0.55 * (p * p)
 
-        frame_colors: Dict[str, Tuple[int, int, int]] = {}
-        frame_brightness: Dict[str, int] = {}
-        seg_masks: Dict[str, List[Tuple[Tuple[int, int, int], int]]] = {}
+        frame_colors: dict[str, tuple[int, int, int]] = {}
+        frame_brightness: dict[str, int] = {}
+        seg_masks: dict[str, list[tuple[tuple[int, int, int], int]]] = {}
 
         for dev in ("h6076", "h617a", "zengge"):
             if not self.targets_device(dev):
@@ -1221,7 +1192,7 @@ class ActiveRiserEffect(ActiveEffect):
             body_col = interpolate_color(lamp_base, lamp_peak, min(1.0, 0.35 + 0.65 * e), linear)
             crown_col = interpolate_color(lamp_peak, (255, 255, 255), min(0.45, 0.15 + 0.30 * e), linear)
 
-            masks: List[Tuple[Tuple[int, int, int], int]] = []
+            masks: list[tuple[tuple[int, int, int], int]] = []
             if unlit_mask:
                 masks.append((lamp_base, unlit_mask))
             if body_mask:
@@ -1237,9 +1208,7 @@ class ActiveRiserEffect(ActiveEffect):
         )
 
 
-# ---------------------------------------------------------------------------
 # Effect 6: Tempo-Locked Kinetic Pulse / Chase / Room Dialogue
-# ---------------------------------------------------------------------------
 
 
 class ActivePulseEffect(ActiveEffect):
@@ -1258,15 +1227,15 @@ class ActivePulseEffect(ActiveEffect):
         self,
         config: EffectConfig,
         start_track_time_s: float,
-        base_colors: Dict[str, Tuple[int, int, int]],
-        base_brightness: Dict[str, int],
+        base_colors: dict[str, tuple[int, int, int]],
+        base_brightness: dict[str, int],
         label: str = "",
     ) -> None:
         super().__init__(config, start_track_time_s, base_colors, base_brightness, label)
         self.style = str(config.params.get("style", "horizon_wave")).strip().lower()
         self.period_s = max(0.45, float(config.params.get("period_s", 1.0)))
         raw_beats = config.params.get("beat_times")
-        self.beat_times: List[float] = (
+        self.beat_times: list[float] = (
             sorted(float(b) for b in raw_beats if isinstance(b, (int, float)) and math.isfinite(b))
             if isinstance(raw_beats, (list, tuple))
             else []
@@ -1275,7 +1244,7 @@ class ActivePulseEffect(ActiveEffect):
         self.accent_color = parse_color(config.params.get("accent_color")) or config.color or (0, 235, 255)
         self.secondary_color = parse_color(config.params.get("secondary_color")) or self.accent_color
 
-    def musical_phase(self, current_t: float) -> Tuple[int, float]:
+    def musical_phase(self, current_t: float) -> tuple[int, float]:
         """Return (cycle_index, frac_in_cycle [0..1)) locked to beat grid if available."""
         if len(self.beat_times) >= 2:
             # Find surrounding beats
@@ -1297,8 +1266,8 @@ class ActivePulseEffect(ActiveEffect):
     def evaluate(
         self,
         current_t: float,
-        current_base_colors: Dict[str, Tuple[int, int, int]],
-        current_base_brightness: Dict[str, int],
+        current_base_colors: dict[str, tuple[int, int, int]],
+        current_base_brightness: dict[str, int],
     ) -> EffectFrame:
         elapsed = current_t - self.start_track_time_s
         total_dur = max(0.2, self.duration)
@@ -1332,9 +1301,9 @@ class ActivePulseEffect(ActiveEffect):
         wave = 0.5 * (1.0 + math.cos(2.0 * math.pi * frac))
         pulse_amt = wave * env
 
-        frame_colors: Dict[str, Tuple[int, int, int]] = {}
-        frame_brightness: Dict[str, int] = {}
-        seg_masks: Dict[str, List[Tuple[Tuple[int, int, int], int]]] = {}
+        frame_colors: dict[str, tuple[int, int, int]] = {}
+        frame_brightness: dict[str, int] = {}
+        seg_masks: dict[str, list[tuple[tuple[int, int, int], int]]] = {}
 
         lamp_base = current_base_colors.get("h6076", self.base_colors.get("h6076", (20, 40, 120)))
         strip_base = current_base_colors.get("h617a", self.base_colors.get("h617a", (0, 120, 180)))
@@ -1407,9 +1376,7 @@ class ActivePulseEffect(ActiveEffect):
         )
 
 
-# ---------------------------------------------------------------------------
 # Effect 7: Theatrical Cascade / Release Waterfall (Breakdowns & Outros)
-# ---------------------------------------------------------------------------
 
 
 class ActiveCascadeEffect(ActiveEffect):
@@ -1423,8 +1390,8 @@ class ActiveCascadeEffect(ActiveEffect):
         self,
         config: EffectConfig,
         start_track_time_s: float,
-        base_colors: Dict[str, Tuple[int, int, int]],
-        base_brightness: Dict[str, int],
+        base_colors: dict[str, tuple[int, int, int]],
+        base_brightness: dict[str, int],
         label: str = "",
     ) -> None:
         super().__init__(config, start_track_time_s, base_colors, base_brightness, label)
@@ -1436,8 +1403,8 @@ class ActiveCascadeEffect(ActiveEffect):
     def evaluate(
         self,
         current_t: float,
-        current_base_colors: Dict[str, Tuple[int, int, int]],
-        current_base_brightness: Dict[str, int],
+        current_base_colors: dict[str, tuple[int, int, int]],
+        current_base_brightness: dict[str, int],
     ) -> EffectFrame:
         elapsed = current_t - self.start_track_time_s
         total_dur = max(0.15, self.duration)
@@ -1461,9 +1428,9 @@ class ActiveCascadeEffect(ActiveEffect):
         p = max(0.0, min(1.0, elapsed / total_dur))
         e = smoothstep(p)
 
-        frame_colors: Dict[str, Tuple[int, int, int]] = {}
-        frame_brightness: Dict[str, int] = {}
-        seg_masks: Dict[str, List[Tuple[Tuple[int, int, int], int]]] = {}
+        frame_colors: dict[str, tuple[int, int, int]] = {}
+        frame_brightness: dict[str, int] = {}
+        seg_masks: dict[str, list[tuple[tuple[int, int, int], int]]] = {}
 
         for dev in ("h6076", "h617a", "zengge"):
             if not self.targets_device(dev):
@@ -1491,7 +1458,7 @@ class ActiveCascadeEffect(ActiveEffect):
             # Segments ABOVE frontier have already cooled to dest_lamp; frontier glows
             trail_col = interpolate_color(self.cascade_color, dest_lamp, 0.55 + 0.45 * e, linear)
             glow_col = interpolate_color(self.cascade_color, dest_lamp, 0.25 + 0.65 * e, linear)
-            masks: List[Tuple[Tuple[int, int, int], int]] = []
+            masks: list[tuple[tuple[int, int, int], int]] = []
             if trail_mask:
                 masks.append((dest_lamp, trail_mask))
             if glow_mask:
@@ -1508,16 +1475,14 @@ class ActiveCascadeEffect(ActiveEffect):
         )
 
 
-# ---------------------------------------------------------------------------
 # Effect Factory
-# ---------------------------------------------------------------------------
 
 
 def create_active_effect(
     config: EffectConfig,
     start_track_time_s: float,
-    base_colors: Dict[str, Tuple[int, int, int]],
-    base_brightness: Dict[str, int],
+    base_colors: dict[str, tuple[int, int, int]],
+    base_brightness: dict[str, int],
     label: str = "",
 ) -> ActiveEffect:
     """Instantiate appropriate ActiveEffect subclass from EffectConfig."""

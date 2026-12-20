@@ -1,6 +1,4 @@
 """
-roomsync.audio.capture
-~~~~~~~~~~~~~~~~~~~~~~~
 Cider Audio Analysis & Playback Timing Feasibility Diagnostic.
 
 Provides:
@@ -13,27 +11,24 @@ Provides:
 from __future__ import annotations
 
 import argparse
-from collections import deque
-from dataclasses import dataclass
 import json
 import logging
 import math
 import sys
 import time
-from typing import List, Optional
+from collections import deque
+from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # Monotonic Playback Extrapolator
-# ---------------------------------------------------------------------------
 
 
 @dataclass
 class PlaybackClockState:
     """Represents the real-time estimated position of Cider playback."""
 
-    track_id: Optional[str]
+    track_id: str | None
     title: str
     artist: str
     album: str
@@ -42,8 +37,8 @@ class PlaybackClockState:
     reported_pos_s: float
     extrapolated_pos_s: float
     drift_ms: float
-    bpm: Optional[int]
-    key: Optional[str]
+    bpm: int | None
+    key: str | None
     is_seek: bool
 
 
@@ -68,11 +63,11 @@ class CiderPlaybackExtrapolator:
         self._phase_samples = deque(maxlen=phase_window_ticks)
         self._max_slew_rate = max_slew_rate
         self._pending_correction_s = 0.0
-        self._anchor_track_pos: Optional[float] = None
-        self._anchor_wall_time: Optional[float] = None
-        self._last_reported_pos: Optional[float] = None
-        self._last_track_id: Optional[str] = None
-        self._last_state: Optional[str] = None
+        self._anchor_track_pos: float | None = None
+        self._anchor_wall_time: float | None = None
+        self._last_reported_pos: float | None = None
+        self._last_track_id: str | None = None
+        self._last_state: str | None = None
         self._last_drift_ms: float = 0.0
 
     def _reset(self, position: float, now: float) -> None:
@@ -85,16 +80,16 @@ class CiderPlaybackExtrapolator:
 
     def update(
         self,
-        track_id: Optional[str],
+        track_id: str | None,
         state: str,
-        reported_pos_s: Optional[float],
-        duration_s: Optional[float] = None,
+        reported_pos_s: float | None,
+        duration_s: float | None = None,
         title: str = "",
         artist: str = "",
         album: str = "",
-        bpm: Optional[int] = None,
-        key: Optional[str] = None,
-        now_perf: Optional[float] = None,
+        bpm: int | None = None,
+        key: str | None = None,
+        now_perf: float | None = None,
     ) -> PlaybackClockState:
         """Ingest a receipt, preserving continuity except at playback changes.
 
@@ -161,7 +156,7 @@ class CiderPlaybackExtrapolator:
             is_seek=is_seek,
         )
 
-    def get_position(self, now_perf: Optional[float] = None) -> float:
+    def get_position(self, now_perf: float | None = None) -> float:
         """Read continuous song time; ordinary corrections never step or reverse."""
         if self._anchor_track_pos is None:
             return 0.0
@@ -187,9 +182,7 @@ class CiderPlaybackExtrapolator:
         return self._last_drift_ms
 
 
-# ---------------------------------------------------------------------------
 # Audio Feature Extraction (Pure Python)
-# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -230,7 +223,7 @@ class AudioFeatureExtractor:
         self._hp_prev_in = 0.0
         self._hp_prev_out = 0.0
 
-    def process(self, mono_samples: List[float]) -> AudioFeatures:
+    def process(self, mono_samples: list[float]) -> AudioFeatures:
         """Process a block of mono float32 samples [-1.0, 1.0]."""
         if not mono_samples:
             return AudioFeatures(rms=0.0, bass_rms=0.0, mid_rms=0.0, high_rms=0.0, peak=0.0)
@@ -285,16 +278,14 @@ class AudioFeatureExtractor:
         )
 
 
-# ---------------------------------------------------------------------------
 # Windows WASAPI Loopback Capture (COM via ctypes)
-# ---------------------------------------------------------------------------
 
 
 @dataclass
 class AudioPacket:
     """Acquired mono samples plus the device/QPC position of the FIRST sample."""
 
-    samples: List[float]
+    samples: list[float]
     device_position: int
     qpc_s: float
     flags: int = 0
@@ -482,12 +473,12 @@ class WasapiLoopbackCapture:
         self._started = True
         self._initialized = True
 
-    def read_packet(self) -> Optional[List[float]]:
+    def read_packet(self) -> list[float] | None:
         """Compatibility API for meters. Recorders must use read_timed_packet()."""
         packet = self.read_timed_packet()
         return packet.samples if packet is not None else None
 
-    def read_timed_packet(self) -> Optional[AudioPacket]:
+    def read_timed_packet(self) -> AudioPacket | None:
         """
         Read the next available packet from WASAPI loopback, returning mono float samples.
         Returns None if no packet is ready.
@@ -527,7 +518,7 @@ class WasapiLoopbackCapture:
 
         frames = num_frames.value
         channels = self._channels
-        mono: List[float] = []
+        mono: list[float] = []
 
         try:
             # DATA_DISCONTINUITY=1, SILENT=2, TIMESTAMP_ERROR=4.
@@ -554,9 +545,7 @@ class WasapiLoopbackCapture:
             self._started = False
 
 
-# ---------------------------------------------------------------------------
 # CLI & Terminal Visualization
-# ---------------------------------------------------------------------------
 
 
 def _render_meter(val: float, max_val: float = 0.08, width: int = 10) -> str:
@@ -658,7 +647,7 @@ def run_diagnose(
             # Read WASAPI loopback audio
             features = AudioFeatures(0.0, 0.0, 0.0, 0.0, 0.0)
             if wasapi and feature_extractor:
-                accumulated_mono: List[float] = []
+                accumulated_mono: list[float] = []
                 while True:
                     packet = wasapi.read_packet()
                     if packet is None:

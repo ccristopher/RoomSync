@@ -24,22 +24,20 @@
 
 </div>
 
-RoomSync watches what's playing in [Cider](https://cider.sh/), analyzes each song locally in memory, and drives Govee and ZENGGE smart lights in sync with the music.
+RoomSync listens to what is playing in [Cider](https://cider.sh/), analyzes each track on your PC, and drives Govee and ZENGGE smart lights in sync with the music. Audio is captured through Windows WASAPI loopback in memory and never saved to disk.
 
 ## Install
 
-Download **`RoomSyncSetup.exe`** from [Releases](https://github.com/ccristopher/RoomSync/releases/latest) (Windows 10 or 11 x64).
+Download `RoomSyncSetup.exe` from [Releases](https://github.com/ccristopher/RoomSync/releases/latest) on Windows 10 or 11 (x64).
 
-- **Try it without lights:** pick **Launch RoomSync demo** at the end of setup (or open **RoomSync Demo** from the Start menu). It uses virtual lights and works without a Cider account.
-- **Connect Cider and lights:** follow the [setup guide](docs/setup.md) to grant Playback/Audio permissions, discover fixtures, and enable automatic show generation with Beat This!.
+To try it without lights or a Cider account, pick **Launch RoomSync demo** at the end of setup (or open **RoomSync Demo** from the Start menu). To connect Cider and real fixtures, follow [docs/setup.md](docs/setup.md).
 
-## Features
+## What it does
 
-- **Local and in-memory:** Cider audio is analyzed via Windows WASAPI loopback in RAM and never saved to disk.
-- **Automatic light shows:** Finds beats, downbeats, and song sections to build matching choreography with Maestro.
-- **Two modes:** Concert mode plays timed shows; Ambient mode derives colors from album artwork.
-- **Per-light controls:** Master dimmer, per-fixture brightness limits, color locks, mute, rename, and connection management.
-- **Built-in 3D preview:** Launch with `--simulator` to mirror lights in a WebGL2 bedroom simulator, or explore the [browser demo](https://roomsync-showcase.vercel.app/).
+- Generates timed light shows from beats, downbeats, and song sections using Maestro.
+- Switches between Concert mode (timed choreography) and Ambient mode (colors pulled from album art).
+- Gives you a master dimmer plus per-light brightness limits, color locks, mute, rename, and reconnect controls.
+- Includes a WebGL2 3D bedroom simulator (`--simulator`) so you can preview shows before touching physical lights.
 
 ## Supported lights
 
@@ -49,39 +47,37 @@ Download **`RoomSyncSetup.exe`** from [Releases](https://github.com/ccristopher/
 | Govee H617A LED Strip | Bluetooth LE |
 | ZENGGE Sunset Projector (LEDnetWF) | Bluetooth LE |
 
-## Project layout
+## Layout
 
 | Path | Contents |
 | --- | --- |
 | [`roomsync/`](roomsync/) | Desktop shell, lighting engine, Maestro generator, audio sync, hardware drivers, and 3D simulator |
-| [`ui/`](ui/) | React + TypeScript + Vite desktop console |
+| [`ui/`](ui/) | React, TypeScript, and Vite desktop UI |
 | [`tests/`](tests/) | Hardware-free Python test suite |
-| [`installer/`](installer/) | Inno Setup recipe, embedded Python runtime builder, and dependency constraints |
-| [`docs/`](docs/) | End-user setup guide and README preview |
+| [`installer/`](installer/) | Inno Setup recipe, embedded Python build script, and constraints |
+| [`docs/`](docs/) | Setup guide and README preview |
 
 ## Running from source
 
-Requires Python 3.12+ and Node.js 22+ with pnpm. No physical lights or Cider required:
+You need Python 3.12+ and Node.js 22+ with pnpm. No physical lights or Cider install are required for dry-run mode or tests.
 
 ```powershell
-# 1. Build the desktop UI bundle into roomsync/_ui/
 pnpm --dir ui install --frozen-lockfile
 pnpm --dir ui run build
 
-# 2. Install RoomSync and run in simulated dry-run mode
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]" -c installer/constraints.txt
 .\.venv\Scripts\python.exe -m roomsync.desktop --dry-run
 ```
 
-See [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) for architecture notes, developer commands, tests, and installer builds.
+Developer commands, architecture notes, and installer build steps live in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
 
 ## Contributing & Security
 
-Bug reports and pull requests are welcome — see [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md). Report security or privacy issues privately following [`.github/SECURITY.md`](.github/SECURITY.md).
+Bug reports and pull requests are welcome. See [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) before opening a PR, and report security or privacy issues privately via [.github/SECURITY.md](.github/SECURITY.md).
 
 ## License
 
-Licensed under the [GNU GPL v3](LICENSE). Bundled fonts include their own notices in [`ui/public/fonts/`](ui/public/fonts/).
+RoomSync is licensed under the [GNU GPL v3](LICENSE). Bundled font notices are in [`ui/public/fonts/`](ui/public/fonts/).
 
-The hosted [browser demo](https://roomsync-showcase.vercel.app/) uses separately licensed music: [Lovers Rock by TV Girl](https://freemusicarchive.org/music/TV_Girl/French_exit/TV_Girl_-_French_Exit_-_09_Lovers_Rock/) (noncommercial with attribution) and [Ember by Kubbi](https://www.newgrounds.com/audio/listen/974737) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). Neither recording is included in this repository.
+The hosted [browser demo](https://roomsync-showcase.vercel.app/) uses separately licensed audio: [Lovers Rock by TV Girl](https://freemusicarchive.org/music/TV_Girl/French_exit/TV_Girl_-_French_Exit_-_09_Lovers_Rock/) (noncommercial with attribution) and [Ember by Kubbi](https://www.newgrounds.com/audio/listen/974737) ([CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)). Neither track is included in this repository.

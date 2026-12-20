@@ -1,6 +1,4 @@
 """
-roomsync.maestro.structure
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Bar-Synchronous Multi-Feature Structural Segmentation, Harmonic/Timbral Theme
 Discovery, Global Functional Role Inference, and Concert Dramaturgy Planning.
 
@@ -23,9 +21,9 @@ its musical bar grid:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import math
-from typing import Any, Dict, List, Optional, Tuple
+from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 import scipy.signal
@@ -94,7 +92,7 @@ class MusicalSection:
     def num_bars(self) -> int:
         return max(1, self.end_bar - self.start_bar)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "index": self.index,
             "start_s": round(self.start_s, 3),
@@ -118,18 +116,16 @@ class MusicalSection:
 class SongStructurePlan:
     """Complete structural and dramaturgical blueprint for the song."""
 
-    sections: List[MusicalSection]
-    themes: Dict[str, List[int]]  # theme_id -> list of section indices
-    climax_section_index: Optional[int]
+    sections: list[MusicalSection]
+    themes: dict[str, list[int]]  # theme_id -> list of section indices
+    climax_section_index: int | None
     novelty_curve: np.ndarray
     harmonic_ssm: np.ndarray
     timbral_ssm: np.ndarray
-    summary_notes: List[str] = field(default_factory=list)
+    summary_notes: list[str] = field(default_factory=list)
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 
 def _checkerboard_novelty(ssm: np.ndarray, half_width: int) -> np.ndarray:
@@ -165,7 +161,7 @@ def _hellinger(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.linalg.norm(np.sqrt(pa / sa) - np.sqrt(pb / sb)) / math.sqrt(2.0))
 
 
-def _sequence_chroma_sim(bars_a: List[BarFrame], bars_b: List[BarFrame]) -> float:
+def _sequence_chroma_sim(bars_a: list[BarFrame], bars_b: list[BarFrame]) -> float:
     if not bars_a or not bars_b:
         return 0.0
     ca = np.stack([b.mean_chroma for b in bars_a], axis=0)
@@ -190,9 +186,7 @@ def _sequence_chroma_sim(bars_a: List[BarFrame], bars_b: List[BarFrame]) -> floa
     return 0.50 * mean_sim + 0.50 * seq_sim
 
 
-# ---------------------------------------------------------------------------
 # Structural Segmentation & Dramaturgy Planner
-# ---------------------------------------------------------------------------
 
 
 class StructureDramaturgyPlanner:
@@ -313,7 +307,7 @@ class StructureDramaturgyPlanner:
         )
 
         # 4. Build Raw Section Objects
-        raw_sections: List[MusicalSection] = []
+        raw_sections: list[MusicalSection] = []
         for s_idx in range(len(boundaries) - 1):
             b0, b1 = boundaries[s_idx], boundaries[s_idx + 1]
             if b1 <= b0:
@@ -352,14 +346,12 @@ class StructureDramaturgyPlanner:
             summary_notes=notes,
         )
 
-    # -----------------------------------------------------------------------
     # Boundary Selection
-    # -----------------------------------------------------------------------
 
     @staticmethod
     def _select_bar_boundaries(
         m: int,
-        bars: List[BarFrame],
+        bars: list[BarFrame],
         combined_nov: np.ndarray,
         step_score: np.ndarray,
         delta_int_v: np.ndarray,
@@ -369,13 +361,13 @@ class StructureDramaturgyPlanner:
         bri_v: np.ndarray,
         bar_period_s: float,
         duration_s: float,
-    ) -> List[int]:
+    ) -> list[int]:
         # Target minimum spacing ~ 3-4 bars (~6-8s), allowing tighter 2-bar cliffs on dramatic jumps/drops
         min_bars_regular = max(2, int(round(6.5 / max(0.8, bar_period_s))))
         min_bars_cliff = max(2, int(round(4.0 / max(0.8, bar_period_s))))
 
         # Collect candidate boundary bars with scores
-        candidates: List[Tuple[float, int, bool]] = []  # (score, bar_idx, is_cliff)
+        candidates: list[tuple[float, int, bool]] = []  # (score, bar_idx, is_cliff)
 
         # (a) Sharp energy/intensity/brightness cliffs (catches intros, drops, breakdowns, outros!)
         for k in range(1, m - 1):
@@ -406,7 +398,7 @@ class StructureDramaturgyPlanner:
 
         # Greedy selection by highest structural priority while enforcing musical spacing
         candidates.sort(key=lambda item: item[0], reverse=True)
-        selected: List[int] = [0, m]
+        selected: list[int] = [0, m]
 
         for sc, k, is_cliff in candidates:
             # Protect extreme start/end slivers unless genuine intro/outro cliff
@@ -446,17 +438,17 @@ class StructureDramaturgyPlanner:
 
     @staticmethod
     def _carve_buildups_and_outro(
-        boundaries: List[int],
-        bars: List[BarFrame],
+        boundaries: list[int],
+        bars: list[BarFrame],
         int_v: np.ndarray,
         edb_v: np.ndarray,
         bri_v: np.ndarray,
         duration_s: float,
-    ) -> Tuple[List[int], set[int], Optional[int]]:
+    ) -> tuple[list[int], set[int], int | None]:
         m = len(bars)
         result = list(boundaries)
         buildup_starts: set[int] = set()
-        outro_bar: Optional[int] = None
+        outro_bar: int | None = None
 
         p60_int = float(np.percentile(int_v, 60.0)) if len(int_v) else 0.5
 
@@ -565,7 +557,7 @@ class StructureDramaturgyPlanner:
         sec_idx: int,
         b0: int,
         b1: int,
-        bars: List[BarFrame],
+        bars: list[BarFrame],
         score: SongMusicalMap,
     ) -> MusicalSection:
         sub = bars[b0:b1]
@@ -606,7 +598,7 @@ class StructureDramaturgyPlanner:
         )
 
     @staticmethod
-    def _refine_boundary_times(sections: List[MusicalSection], score: SongMusicalMap) -> None:
+    def _refine_boundary_times(sections: list[MusicalSection], score: SongMusicalMap) -> None:
         """Keep bar-downbeat lock intact; only align if downbeat grid was rubato/missing."""
         if score.grid.source == "ml_rhythm":
             return  # Beat This! bar downbeats are already metrically exact
@@ -628,16 +620,14 @@ class StructureDramaturgyPlanner:
                         sections[i - 1].end_s = t_new
                         sections[i - 1].duration_s = round(t_new - sections[i - 1].start_s, 3)
 
-    # -----------------------------------------------------------------------
     # Harmonic + Timbral Theme Clustering
-    # -----------------------------------------------------------------------
 
     @staticmethod
-    def _cluster_themes(sections: List[MusicalSection], bars: List[BarFrame]) -> Dict[str, List[int]]:
+    def _cluster_themes(sections: list[MusicalSection], bars: list[BarFrame]) -> dict[str, list[int]]:
         theme_names = ["Theme A", "Theme B", "Theme C", "Theme D", "Theme E"]
         next_t = 0
         assigned: set[int] = set()
-        themes: Dict[str, List[int]] = {}
+        themes: dict[str, list[int]] = {}
 
         eligible = [s for s in sections if s.duration_s >= 4.0 and s.start_s > 0.5]
         for s_a in eligible:
@@ -683,21 +673,19 @@ class StructureDramaturgyPlanner:
                     assigned.add(sec.index)
         return themes
 
-    # -----------------------------------------------------------------------
     # Global Functional Role Classification & Single Earned Climax
-    # -----------------------------------------------------------------------
 
     @classmethod
     def _assign_functional_roles(
         cls,
-        sections: List[MusicalSection],
+        sections: list[MusicalSection],
         carved_buildup_bars: set[int],
-        carved_outro_bar: Optional[int],
+        carved_outro_bar: int | None,
         score: SongMusicalMap,
-        themes: Dict[str, List[int]],
-    ) -> Tuple[List[MusicalSection], Optional[int], List[str]]:
+        themes: dict[str, list[int]],
+    ) -> tuple[list[MusicalSection], int | None, list[str]]:
         n_sec = len(sections)
-        notes: List[str] = []
+        notes: list[str] = []
         if n_sec == 0:
             return sections, None, notes
 
@@ -730,7 +718,7 @@ class StructureDramaturgyPlanner:
             chorus_floor = min(0.70, max(0.56, p60 + 0.08 * spread))
 
         # Identify highest-intensity recurring theme (prime candidate for Chorus family!)
-        chorus_theme_id: Optional[str] = None
+        chorus_theme_id: str | None = None
         best_theme_int = -1.0
         for t_id, idxs in themes.items():
             # Compute top-half intensity + brightness of this theme so a Chorus theme stands out from Verse theme
@@ -899,7 +887,7 @@ class StructureDramaturgyPlanner:
                     s.rationale = "Reassigned buildup preceding non-chorus passage"
 
         # Coalesce adjacent identical high-energy Chorus segments (e.g., 4b+10b split within one unified chorus)
-        coalesced: List[MusicalSection] = []
+        coalesced: list[MusicalSection] = []
         for s in sections:
             if (
                 coalesced
@@ -926,7 +914,7 @@ class StructureDramaturgyPlanner:
 
         # Pass 3: Select THE SINGLE EARNED SONG CLIMAX
         # Strong dramatic preference for late-song arrival (pos_frac in [0.58, 0.92]) with high intensity & contrast!
-        climax_idx: Optional[int] = None
+        climax_idx: int | None = None
         best_climax_score = -1.0
         chorus_candidates = [s for s in sections if s.role in (ROLE_CHORUS, ROLE_SOLO) and s.duration_s >= 4.0]
         if not chorus_candidates:
@@ -975,14 +963,12 @@ class StructureDramaturgyPlanner:
 
         return sections, climax_idx, notes
 
-    # -----------------------------------------------------------------------
     # Global Dramaturgy Arc (Acts I-VI, Headroom Discipline, Negative Space)
-    # -----------------------------------------------------------------------
 
     @staticmethod
     def _assign_dramaturgy(
-        sections: List[MusicalSection],
-        climax_idx: Optional[int],
+        sections: list[MusicalSection],
+        climax_idx: int | None,
         score: SongMusicalMap,
     ) -> None:
         chorus_seen = 0

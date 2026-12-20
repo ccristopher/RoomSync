@@ -3,34 +3,31 @@
 from __future__ import annotations
 
 import asyncio
-from concurrent.futures import Future
+import ctypes as ct
 import json
-from pathlib import Path
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
 import urllib.error
 import urllib.request
-from roomsync.engine.autopilot import Autopilot, async_main
+from concurrent.futures import Future
+from ctypes import wintypes as wt
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
 from roomsync.desktop.app import DesktopSupervisor, _is_pid_in_tree, ensure_frontend_dist
 from roomsync.desktop.preferences import (
     load_preferences,
     save_preferences,
     snapshot_autopilot_preferences,
 )
-from roomsync.desktop.state_api import DEFAULT_STATIC_DIR, StateAPI
-from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
-import ctypes as ct
-from ctypes import wintypes as wt
+from roomsync.desktop.state_api import DEFAULT_STATIC_DIR, StateAPI, collect
 from roomsync.desktop.window_frame import _Caption, _WindowPos
-from roomsync.desktop.state_api import collect
+from roomsync.engine.autopilot import Autopilot, async_main
+from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
+
 from tests.fixtures import track
-
-# --- test_desktop_app ---
-
-"""Desktop packaging, static StateAPI hosting, and preference persistence tests."""
 
 
 class _DummyCache:
@@ -283,6 +280,15 @@ class DesktopSupervisorTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "pnpm --dir ui"):
                 ensure_frontend_dist(Path(tmp) / "missing-ui")
 
+    def test_build_parser_supports_headless_smoke_test(self):
+        from roomsync.desktop.app import build_parser
+
+        args = build_parser().parse_args(["--dry-run", "--port", "0", "--smoke-test", "--headless"])
+        self.assertTrue(args.dry_run)
+        self.assertEqual(args.port, 0)
+        self.assertTrue(args.smoke_test)
+        self.assertTrue(args.headless)
+
     def test_fixture_trim_persists_across_mute_restart_and_unmute(self):
         from roomsync.desktop.preferences import (
             apply_preferences_to_autopilot,
@@ -315,9 +321,6 @@ class DesktopSupervisorTests(unittest.TestCase):
             self.assertEqual(restarted_muted.fixture_trims["h6076"], 25)
             restarted_muted.master_brightness = 100
             self.assertEqual(restarted_muted.fixture_trims["h6076"], 25)
-
-
-# --- test_window_frame ---
 
 
 class WindowFrameTests(unittest.TestCase):
@@ -362,11 +365,6 @@ class WindowFrameTests(unittest.TestCase):
         self.assertEqual(resize.height, 810)
 
 
-# --- test_state_api ---
-
-"""Read-only API tests: fake metadata and mock fixtures only."""
-
-
 class Cache:
     def get(self, identity):
         return None
@@ -398,7 +396,7 @@ class StateTests(unittest.IsolatedAsyncioTestCase):
         api = StateAPI(0)
         await api.publish(o)
         api.thread.start()
-        url = "http://127.0.0.1:%s/api/v1/state" % api.server.server_port
+        url = f"http://127.0.0.1:{api.server.server_port}/api/v1/state"
 
         def get():
             with urllib.request.urlopen(url, timeout=2) as r:
@@ -494,6 +492,7 @@ class StateTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_animated_artwork_isolated_and_cancelled_across_rapid_skips(self):
         import threading
+
         from roomsync.audio.cider import AnimatedArtworkResolver, CiderClient
 
         o = self.owner()

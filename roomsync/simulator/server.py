@@ -1,6 +1,4 @@
 """
-roomsync.simulator.server
-~~~~~~~~~~~~~~~~~~~~~~~~~~
 Real-time Bedroom Concert Simulator Server & Live RoomSync App Mirror.
 
 Two seamlessly integrated capabilities in one photorealistic 3D bedroom:
@@ -26,42 +24,42 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from collections import OrderedDict
-from dataclasses import dataclass
 import hashlib
 import http.client
-from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import logging
 import mimetypes
-from pathlib import Path
 import queue
 import re
 import socket
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import parse_qs, urlparse
 import urllib.request
 import webbrowser
+from collections import OrderedDict
+from dataclasses import dataclass
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 
-from roomsync.engine.ambient import AmbientScene, FALLBACK, PaletteLoader
-from roomsync.engine.choreography import ChoreographyPlayer, TimelineClock
 from roomsync.audio.cider import CiderClient
-from roomsync.maestro import (
-    DressRehearsalCritic,
-    MaestroConfig,
-    MaestroConcertGenerator,
-    MusicalScoreAnalyzer,
-)
 from roomsync.audio.feature_recorder import SongFeatureProfile
 from roomsync.audio.rhythm_analyzer import RhythmProfile
 from roomsync.audio.rich_feature_recorder import RichFeatureProfile
+from roomsync.engine.ambient import FALLBACK, AmbientScene, PaletteLoader
+from roomsync.engine.choreography import ChoreographyPlayer, TimelineClock
 from roomsync.engine.show_model import ChoreographyTimeline, sanitize_filename
 from roomsync.hardware.unified import UnifiedLightingController
+from roomsync.maestro import (
+    DressRehearsalCritic,
+    MaestroConcertGenerator,
+    MaestroConfig,
+    MusicalScoreAnalyzer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +68,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
 
-def _empty_engine_frame(section_label: str = "Standby", cue_label: str = "—") -> Dict[str, Any]:
+def _empty_engine_frame(section_label: str = "Standby", cue_label: str = "—") -> dict[str, Any]:
     return {
         "h6076": {
             "color": [0, 0, 0],
@@ -101,9 +99,7 @@ def _empty_engine_frame(section_label: str = "Standby", cue_label: str = "—") 
     }
 
 
-# ---------------------------------------------------------------------------
 # Instrumented Virtual Hardware Adapter (Exact UnifiedLight Contract)
-# ---------------------------------------------------------------------------
 
 
 class SimulatorLightAdapter:
@@ -137,8 +133,8 @@ class SimulatorLightAdapter:
         self.is_powered_on = True
 
         # Live photometric state (`segments` is a dict matching H617ABleLight!)
-        self.color: List[int] = [0, 0, 0]
-        self.segments: Dict[int, Tuple[int, int, int]] = {i: (0, 0, 0) for i in range(self.segment_count)}
+        self.color: list[int] = [0, 0, 0]
+        self.segments: dict[int, tuple[int, int, int]] = {i: (0, 0, 0) for i in range(self.segment_count)}
         self.brightness: int = 0
 
         # Telemetry counters
@@ -210,7 +206,7 @@ class SimulatorLightAdapter:
             self.brightness_updates += 1
         return 0.9
 
-    def snapshot(self) -> Dict[str, Any]:
+    def snapshot(self) -> dict[str, Any]:
         with self._lock:
             return {
                 "color": list(self.color),
@@ -221,9 +217,7 @@ class SimulatorLightAdapter:
             }
 
 
-# ---------------------------------------------------------------------------
 # Synchronized Master Simulation Clock
-# ---------------------------------------------------------------------------
 
 
 class MasterSimClock(TimelineClock):
@@ -337,9 +331,7 @@ class MasterSimClock(TimelineClock):
             return self._seek_generation
 
 
-# ---------------------------------------------------------------------------
 # Song Catalog Discovery
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -348,15 +340,15 @@ class SongCatalogEntry:
     title: str
     artist: str
     duration_s: float
-    feature_path: Optional[Path]
-    rich_path: Optional[Path]
-    rhythm_path: Optional[Path]
-    markers_path: Optional[Path]
+    feature_path: Path | None
+    rich_path: Path | None
+    rhythm_path: Path | None
+    markers_path: Path | None
     has_rich: bool
     has_rhythm: bool
-    pair_path: Optional[Path] = None
+    pair_path: Path | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "song_id": self.song_id,
             "title": self.title,
@@ -369,8 +361,8 @@ class SongCatalogEntry:
         }
 
 
-def _resolve_simulator_pairs_dirs(root: Path = REPO_ROOT) -> List[Path]:
-    dirs: List[Path] = [Path.home() / ".roomsync" / "simulator-pairs"]
+def _resolve_simulator_pairs_dirs(root: Path = REPO_ROOT) -> list[Path]:
+    dirs: list[Path] = [Path.home() / ".roomsync" / "simulator-pairs"]
     local = root / "experimental_cache" / "simulator-pairs"
     if local.is_dir():
         dirs.append(local)
@@ -379,8 +371,8 @@ def _resolve_simulator_pairs_dirs(root: Path = REPO_ROOT) -> List[Path]:
 
 def discover_song_catalog(
     root: Path = REPO_ROOT,
-    extra_pairs_dirs: Optional[List[Path]] = None,
-) -> List[SongCatalogEntry]:
+    extra_pairs_dirs: list[Path] | None = None,
+) -> list[SongCatalogEntry]:
     """
     Discover bundled sample profiles, optional local `features/`, and learned Maestro shows in `simulator-pairs/`.
     """
@@ -400,7 +392,7 @@ def discover_song_catalog(
         ),
     ]
 
-    entries: List[SongCatalogEntry] = []
+    entries: list[SongCatalogEntry] = []
     seen_paths: set[Path] = set()
 
     for sid, fp, rp, rhp, mp in canonical_specs:
@@ -464,7 +456,7 @@ def discover_song_catalog(
 
     # Include derived shows learned by Autopilot.
     pair_dirs = list(extra_pairs_dirs) if extra_pairs_dirs is not None else _resolve_simulator_pairs_dirs(root)
-    pair_files: List[Path] = []
+    pair_files: list[Path] = []
     for pdir in pair_dirs:
         if pdir.is_dir():
             pair_files.extend(pdir.glob("*.json"))
@@ -509,9 +501,7 @@ def discover_song_catalog(
     return entries
 
 
-# ---------------------------------------------------------------------------
 # Dual-Engine Live Playback Harness (Actual ChoreographyPlayer x 2)
-# ---------------------------------------------------------------------------
 
 
 class _EngineRig:
@@ -544,10 +534,10 @@ class _EngineRig:
             segment_control_enabled=False,
         )
         self.controller = UnifiedLightingController([self.h6076, self.h617a, self.zengge])
-        self.timeline: Optional[ChoreographyTimeline] = None
-        self.player: Optional[ChoreographyPlayer] = None
-        self.scorecard: Optional[Dict[str, Any]] = None
-        self.meta_summary: Dict[str, Any] = {}
+        self.timeline: ChoreographyTimeline | None = None
+        self.player: ChoreographyPlayer | None = None
+        self.scorecard: dict[str, Any] | None = None
+        self.meta_summary: dict[str, Any] = {}
 
     async def connect(self) -> None:
         await self.controller.connect_all()
@@ -573,7 +563,7 @@ class _EngineRig:
         if self.player is not None:
             await self.player.step(t)
 
-    def frame_snapshot(self) -> Dict[str, Any]:
+    def frame_snapshot(self) -> dict[str, Any]:
         tel = self.player.telemetry if self.player else None
         active_fx_label = ""
         if self.player and self.player._active_effects:
@@ -598,12 +588,10 @@ class _EngineRig:
         }
 
 
-# ---------------------------------------------------------------------------
 # Live RoomSync App Mirror, Cider Sync & Same-Origin Album Artwork Proxy
-# ---------------------------------------------------------------------------
 
 
-def _norm_match_text(text: Optional[str]) -> str:
+def _norm_match_text(text: str | None) -> str:
     if not text:
         return ""
     cleaned = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", str(text).lower())
@@ -611,16 +599,16 @@ def _norm_match_text(text: Optional[str]) -> str:
 
 
 def match_catalog_song(
-    catalog: List[SongCatalogEntry],
-    artist: Optional[str],
-    title: Optional[str],
-) -> Optional[str]:
+    catalog: list[SongCatalogEntry],
+    artist: str | None,
+    title: str | None,
+) -> str | None:
     """Match live Cider/RoomSync (artist, title) against local feature profiles."""
     nt = _norm_match_text(title)
     na = _norm_match_text(artist)
     if not nt:
         return None
-    title_matches: List[SongCatalogEntry] = []
+    title_matches: list[SongCatalogEntry] = []
     for entry in catalog:
         et = _norm_match_text(entry.title)
         ea = _norm_match_text(entry.artist)
@@ -633,7 +621,7 @@ def match_catalog_song(
     return None
 
 
-def _clamp_rgb_list(rgb: Any, fallback: Tuple[int, int, int] = (0, 0, 0)) -> List[int]:
+def _clamp_rgb_list(rgb: Any, fallback: tuple[int, int, int] = (0, 0, 0)) -> list[int]:
     if isinstance(rgb, (list, tuple)) and len(rgb) >= 3:
         try:
             return [
@@ -647,10 +635,10 @@ def _clamp_rgb_list(rgb: Any, fallback: Tuple[int, int, int] = (0, 0, 0)) -> Lis
 
 
 def _build_fixture_frame_from_state(
-    fx: Optional[Dict[str, Any]],
+    fx: dict[str, Any] | None,
     segment_count: int,
     power_enabled: bool,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     if not power_enabled or not fx:
         return {
             "color": [0, 0, 0],
@@ -693,7 +681,7 @@ def _build_fixture_frame_from_state(
         if not (isinstance(raw_segs, list) and any(s is not None for s in raw_segs)):
             raw_segs = fx.get("virtual_segment_colors")
 
-    segs: List[List[int]] = []
+    segs: list[list[int]] = []
     if isinstance(raw_segs, list) and len(raw_segs) > 0:
         for i in range(segment_count):
             src = raw_segs[i] if i < len(raw_segs) else None
@@ -725,11 +713,11 @@ class ArtworkProxyCache:
     def __init__(self, max_entries: int = 16) -> None:
         self._max_entries = max(4, int(max_entries))
         self._lock = threading.Lock()
-        self._items: "OrderedDict[str, Tuple[bytes, str]]" = OrderedDict()
+        self._items: OrderedDict[str, tuple[bytes, str]] = OrderedDict()
         self._inflight: set[str] = set()
 
     @staticmethod
-    def key_for_url(url: Optional[str]) -> str:
+    def key_for_url(url: str | None) -> str:
         if not url or not isinstance(url, str):
             return ""
         u = url.strip()
@@ -737,7 +725,7 @@ class ArtworkProxyCache:
             return ""
         return hashlib.sha1(u.encode("utf-8")).hexdigest()[:12]
 
-    def ensure_cached(self, url: Optional[str]) -> str:
+    def ensure_cached(self, url: str | None) -> str:
         key = self.key_for_url(url)
         if not key or not url:
             return ""
@@ -771,7 +759,7 @@ class ArtworkProxyCache:
         threading.Thread(target=_fetch, name="sim-art-fetch", daemon=True).start()
         return key
 
-    def get(self, key: str) -> Optional[Tuple[bytes, str]]:
+    def get(self, key: str) -> tuple[bytes, str] | None:
         with self._lock:
             item = self._items.get(key)
             if item is not None:
@@ -787,8 +775,8 @@ class LiveAppMirror:
 
     def __init__(
         self,
-        catalog: List[SongCatalogEntry],
-        app_url: Optional[str] = "http://127.0.0.1:8765",
+        catalog: list[SongCatalogEntry],
+        app_url: str | None = "http://127.0.0.1:8765",
         enable_cider_fallback: bool = True,
     ) -> None:
         self.catalog = catalog
@@ -798,14 +786,14 @@ class LiveAppMirror:
 
         self._lock = threading.Lock()
         self._stop = threading.Event()
-        self._thread: Optional[threading.Thread] = None
-        self._cider: Optional[CiderClient] = None
-        self._ambient: Optional[AmbientScene] = None
-        self._palette_loader: Optional[PaletteLoader] = None
-        self._last_art_sig: Optional[Tuple[str, str]] = None
-        self._live_state: Dict[str, Any] = self._empty_state()
+        self._thread: threading.Thread | None = None
+        self._cider: CiderClient | None = None
+        self._ambient: AmbientScene | None = None
+        self._palette_loader: PaletteLoader | None = None
+        self._last_art_sig: tuple[str, str] | None = None
+        self._live_state: dict[str, Any] = self._empty_state()
 
-    def _empty_state(self) -> Dict[str, Any]:
+    def _empty_state(self) -> dict[str, Any]:
         return {
             "source": "offline",
             "app_url": self.app_url or "",
@@ -856,7 +844,7 @@ class LiveAppMirror:
             "revision": 0,
         }
 
-    def set_app_url(self, app_url: Optional[str]) -> None:
+    def set_app_url(self, app_url: str | None) -> None:
         with self._lock:
             self.app_url = (app_url or "").strip().rstrip("/") or None
 
@@ -873,8 +861,8 @@ class LiveAppMirror:
             self._thread.join(timeout=2.5)
 
     def _poll_loop(self) -> None:
-        conn: Optional[http.client.HTTPConnection] = None
-        conn_target: Tuple[str, int] = ("", 0)
+        conn: http.client.HTTPConnection | None = None
+        conn_target: tuple[str, int] = ("", 0)
         next_app_probe = 0.0
         next_cider_poll = 0.0
 
@@ -949,7 +937,7 @@ class LiveAppMirror:
             if self._live_state.get("source") != "offline":
                 self._live_state = self._empty_state()
 
-    def ingest_app_state(self, snap: Dict[str, Any]) -> None:
+    def ingest_app_state(self, snap: dict[str, Any]) -> None:
         """Ingest one RoomSync Desktop / Autopilot `StateAPI` JSON snapshot."""
         control = snap.get("control") or {}
         playback = snap.get("playback") or {}
@@ -964,7 +952,7 @@ class LiveAppMirror:
         selected_mode = str(control.get("selected_mode", "concert"))
         lighting_mode = str(lighting.get("mode", "disconnected"))
 
-        fx_by_id: Dict[str, Dict[str, Any]] = {}
+        fx_by_id: dict[str, dict[str, Any]] = {}
         for fx in lighting.get("fixtures") or []:
             if isinstance(fx, dict) and fx.get("id"):
                 fx_by_id[str(fx["id"]).lower()] = fx
@@ -1091,7 +1079,7 @@ class LiveAppMirror:
                 "revision": int(session.get("revision") or 0),
             }
 
-    def set_dev_virtual_lights(self, enabled: bool) -> Dict[str, Any]:
+    def set_dev_virtual_lights(self, enabled: bool) -> dict[str, Any]:
         """Toggle virtual-lights preview on the connected RoomSync Desktop StateAPI."""
         if not self.app_url:
             raise RuntimeError("RoomSync Desktop app URL is not configured.")
@@ -1240,7 +1228,7 @@ class LiveAppMirror:
                 "revision": int(self._live_state.get("revision", 0)) + 1,
             }
 
-    def snapshot(self) -> Dict[str, Any]:
+    def snapshot(self) -> dict[str, Any]:
         with self._lock:
             snap = dict(self._live_state)
             pb = dict(snap["playback"])
@@ -1265,11 +1253,11 @@ class DesktopConsoleTailer:
     _CLOCK_KEPT_RE = re.compile(r"^Kept live effects during clock change\s*\(([^)]+)\)\.?$")
     _DISCARD_STALE_RE = re.compile(r"^Error updating .+?: Discarded command from previous playback state\.$")
 
-    def __init__(self, log_path: Optional[Path] = None, max_entries: int = 240) -> None:
+    def __init__(self, log_path: Path | None = None, max_entries: int = 240) -> None:
         self.log_path = Path(log_path) if log_path is not None else (Path.home() / ".roomsync" / "desktop.log")
         self.max_entries = max(32, int(max_entries))
         self._lock = threading.Lock()
-        self._entries: List[Dict[str, Any]] = []
+        self._entries: list[dict[str, Any]] = []
         self._seq: int = 0
         self._file_offset: int = 0
         self._last_poll: float = 0.0
@@ -1330,7 +1318,7 @@ class DesktopConsoleTailer:
         return changed
 
     @classmethod
-    def parse_line(cls, raw_line: str) -> Optional[Dict[str, Any]]:
+    def parse_line(cls, raw_line: str) -> dict[str, Any] | None:
         line = raw_line.strip()
         if not line:
             return None
@@ -1354,8 +1342,8 @@ class DesktopConsoleTailer:
             detail: str = "",
             *,
             noisy: bool = False,
-            dedup_key: Optional[str] = None,
-        ) -> Dict[str, Any]:
+            dedup_key: str | None = None,
+        ) -> dict[str, Any]:
             return {
                 "ts": ts,
                 "category": category,
@@ -1614,7 +1602,7 @@ class DesktopConsoleTailer:
             self._cleared_seq = self._seq
             return self._seq
 
-    def snapshot(self, since: int = 0) -> Dict[str, Any]:
+    def snapshot(self, since: int = 0) -> dict[str, Any]:
         self.poll()
         with self._lock:
             if since > 0 and since >= self._cleared_seq:
@@ -1639,18 +1627,18 @@ class DualConcertSimulationEngine:
         self,
         root: Path = REPO_ROOT,
         *,
-        app_url: Optional[str] = "http://127.0.0.1:8765",
+        app_url: str | None = "http://127.0.0.1:8765",
         enable_live_mirror: bool = True,
         enable_cider_fallback: bool = True,
         initial_mode: str = "live",
-        pairs_dirs: Optional[List[Path]] = None,
+        pairs_dirs: list[Path] | None = None,
     ) -> None:
         self.root = root
         self._pairs_dirs = pairs_dirs
         self.catalog = discover_song_catalog(root, extra_pairs_dirs=pairs_dirs)
         self._catalog_version: int = 1
         self._last_catalog_scan: float = 0.0
-        self._pair_sig: Tuple[Tuple[str, float], ...] = self._scan_pair_signature()
+        self._pair_sig: tuple[tuple[str, float], ...] = self._scan_pair_signature()
         self.clock = MasterSimClock(duration_s=180.0)
         self.rig_v6 = _EngineRig("v6")
         self.critic = DressRehearsalCritic()
@@ -1666,24 +1654,24 @@ class DualConcertSimulationEngine:
         )
         self.console = DesktopConsoleTailer()
 
-        self._cache: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
-        self._current_bundle: Optional[Dict[str, Any]] = None
+        self._cache: dict[tuple[str, str, str], dict[str, Any]] = {}
+        self._current_bundle: dict[str, Any] | None = None
         self._current_song_id: str = ""
         self._current_palette: str = "auto"
         self._current_density: str = "concert"
-        self._auto_loading_song: Optional[str] = None
+        self._auto_loading_song: str | None = None
 
         self._subscribers_lock = threading.Lock()
-        self._subscribers: List[queue.Queue] = []
+        self._subscribers: list[queue.Queue] = []
 
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
-        self._thread: Optional[threading.Thread] = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
         self._load_lock = threading.Lock()
         self._last_step_t: float = -1.0
         self._last_seek_gen: int = -1
 
-    def start(self, initial_song: Optional[str] = None) -> None:
+    def start(self, initial_song: str | None = None) -> None:
         ready = threading.Event()
 
         def _runner() -> None:
@@ -1726,7 +1714,7 @@ class DualConcertSimulationEngine:
             if force_while_paused:
                 self.clock.set_scrub_step(False)
 
-    def _sync_compare_to_live_playback(self, live_snap: Dict[str, Any]) -> None:
+    def _sync_compare_to_live_playback(self, live_snap: dict[str, Any]) -> None:
         """Lock Maestro clock to live Cider playback when a catalog song matches."""
         if not self.sync_cider:
             return
@@ -1754,7 +1742,7 @@ class DualConcertSimulationEngine:
             return
         self.clock.sync_external_time(float(pb.get("position_s") or 0.0), playing=(pb_state == "playing"))
 
-    def _compose_live_room_frame(self, live_snap: Dict[str, Any]) -> Dict[str, Any]:
+    def _compose_live_room_frame(self, live_snap: dict[str, Any]) -> dict[str, Any]:
         """If Cider-direct is playing a known catalog song, drive live_room with Maestro."""
         if live_snap.get("source") == "cider_direct":
             pb = live_snap.get("playback") or {}
@@ -1769,9 +1757,9 @@ class DualConcertSimulationEngine:
                 return merged
         return live_snap
 
-    def _scan_pair_signature(self) -> Tuple[Tuple[str, float], ...]:
+    def _scan_pair_signature(self) -> tuple[tuple[str, float], ...]:
         dirs = self._pairs_dirs if self._pairs_dirs is not None else _resolve_simulator_pairs_dirs(self.root)
-        rows: List[Tuple[str, float]] = []
+        rows: list[tuple[str, float]] = []
         for pdir in dirs:
             if pdir.is_dir():
                 for pp in sorted(pdir.glob("*.json")):
@@ -1823,7 +1811,7 @@ class DualConcertSimulationEngine:
             elapsed = time.perf_counter() - t0
             await asyncio.sleep(max(0.008, (1.0 / 30.0) - elapsed))
 
-    def _broadcast_frame(self, t: float, paused: bool, live_snap: Optional[Dict[str, Any]] = None) -> None:
+    def _broadcast_frame(self, t: float, paused: bool, live_snap: dict[str, Any] | None = None) -> None:
         self.console.poll()
         snap = self._compose_live_room_frame(live_snap if live_snap is not None else self.mirror.snapshot())
         payload = {
@@ -1838,9 +1826,9 @@ class DualConcertSimulationEngine:
             "v6": self.rig_v6.frame_snapshot(),
             "live_room": snap,
         }
-        encoded = f"data: {json.dumps(payload, separators=(',', ':'))}\n\n".encode("utf-8")
+        encoded = f"data: {json.dumps(payload, separators=(',', ':'))}\n\n".encode()
         with self._subscribers_lock:
-            dead: List[queue.Queue] = []
+            dead: list[queue.Queue] = []
             for q in self._subscribers:
                 try:
                     if q.qsize() >= 3:
@@ -1866,16 +1854,14 @@ class DualConcertSimulationEngine:
             if q in self._subscribers:
                 self._subscribers.remove(q)
 
-    # -----------------------------------------------------------------------
     # Song loading and Maestro compilation
-    # -----------------------------------------------------------------------
 
     def load_song(
         self,
         song_id: str,
         palette: str = "auto",
         density: str = "concert",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         entry = next((e for e in self.catalog if e.song_id == song_id), None)
         if entry is None:
             raise ValueError(f"Unknown song_id '{song_id}'")
@@ -1923,7 +1909,7 @@ class DualConcertSimulationEngine:
         entry: SongCatalogEntry,
         palette: str,
         density: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         if entry.pair_path is not None:
             pair = json.loads(entry.pair_path.read_text(encoding="utf-8"))
             tl_v6 = ChoreographyTimeline.from_dict(pair["timeline_v6"])
@@ -1978,7 +1964,7 @@ class DualConcertSimulationEngine:
         sc_v6 = res.scorecard.to_dict()
 
         # Optional human markers
-        markers: List[Dict[str, Any]] = []
+        markers: list[dict[str, Any]] = []
         if entry.markers_path and entry.markers_path.is_file():
             try:
                 m_raw = json.loads(entry.markers_path.read_text(encoding="utf-8"))
@@ -2030,7 +2016,7 @@ class DualConcertSimulationEngine:
         }
 
     @staticmethod
-    def _summarize_timeline(tl: ChoreographyTimeline, palette_name: str, gen_ms: float) -> Dict[str, Any]:
+    def _summarize_timeline(tl: ChoreographyTimeline, palette_name: str, gen_ms: float) -> dict[str, Any]:
         sections = [
             {
                 "name": s.name,
@@ -2070,10 +2056,10 @@ class DualConcertSimulationEngine:
         }
 
     @staticmethod
-    def _build_landmarks(tl_v6: ChoreographyTimeline) -> List[Dict[str, Any]]:
-        picks: List[Dict[str, Any]] = []
+    def _build_landmarks(tl_v6: ChoreographyTimeline) -> list[dict[str, Any]]:
+        picks: list[dict[str, Any]] = []
         sec_summaries = tl_v6.metadata.get("sections_summary", [])
-        seen_roles: Dict[str, int] = {}
+        seen_roles: dict[str, int] = {}
         for s in sec_summaries:
             role = str(s.get("role", ""))
             t = float(s.get("start_s", 0.0))
@@ -2103,11 +2089,9 @@ class DualConcertSimulationEngine:
                 picks.append({"label": lbl, "role": role, "time_s": round(jump_t, 2), "exact_s": round(t, 2)})
         return picks[:8]
 
-    # -----------------------------------------------------------------------
     # Transport Controls & Full State API
-    # -----------------------------------------------------------------------
 
-    def handle_transport(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def handle_transport(self, payload: dict[str, Any]) -> dict[str, Any]:
         action = str(payload.get("action", "")).strip().lower()
         if action in ("play", "pause", "toggle", "seek", "step_delta", "speed"):
             if payload.get("detach_cider", True) and action != "sync_time":
@@ -2145,7 +2129,7 @@ class DualConcertSimulationEngine:
             "sync_cider": self.sync_cider,
         }
 
-    def handle_sync_settings(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def handle_sync_settings(self, payload: dict[str, Any]) -> dict[str, Any]:
         if "sync_cider" in payload:
             self.sync_cider = bool(payload["sync_cider"])
         if "app_url" in payload:
@@ -2155,7 +2139,7 @@ class DualConcertSimulationEngine:
             "app_url": self.mirror.app_url or "",
         }
 
-    def full_state_snapshot(self) -> Dict[str, Any]:
+    def full_state_snapshot(self) -> dict[str, Any]:
         b = self._current_bundle
         learned = bool(b and b["song"]["source"] == "learned")
         t = self.clock.current_time()
@@ -2213,9 +2197,7 @@ class DualConcertSimulationEngine:
         return base
 
 
-# ---------------------------------------------------------------------------
 # HTTP + SSE Server (Zero External Dependencies)
-# ---------------------------------------------------------------------------
 
 
 def create_simulator_server(
@@ -2338,7 +2320,7 @@ def create_simulator_server(
                         "v6": engine.rig_v6.frame_snapshot(),
                         "live_room": engine._compose_live_room_frame(engine.mirror.snapshot()),
                     }
-                    self.wfile.write(f"data: {json.dumps(init_frame, separators=(',', ':'))}\n\n".encode("utf-8"))
+                    self.wfile.write(f"data: {json.dumps(init_frame, separators=(',', ':'))}\n\n".encode())
                     self.wfile.flush()
                     while not engine._stop_event.is_set():
                         try:
@@ -2424,7 +2406,7 @@ def _find_open_port(preferred: int) -> int:
     return 0
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="RoomSync Photorealistic Bedroom Concert Simulator (Live Room Mirror + Maestro)"
     )

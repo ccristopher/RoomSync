@@ -14,7 +14,7 @@ export class MasterCommands extends CommandQueue<number> {
     send = setMasterBrightness,
     delayMs = 40,
     timeoutMs = 4000,
-    label = 'Master',
+    label = 'Master'
   ) {
     super(changed, send, normalizeMaster, delayMs, timeoutMs, label);
   }

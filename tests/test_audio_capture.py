@@ -1,62 +1,49 @@
 """RoomSync audio capture tests."""
 
+import ctypes as C
+import json
 import math
+import queue
+import tempfile
+import threading
+import time
 import unittest
+from array import array
+from dataclasses import asdict, replace
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import numpy as np
+from roomsync.audio.acquisition import AcquisitionExperiment, MetadataMonitor, Observation, analyze_evidence, run
+from roomsync.audio.approx_acquisition import ProvisionalAcquisition, can_restart_waiting_epoch, estimated_crop
+from roomsync.audio.approx_alignment import HOP, fingerprint
+from roomsync.audio.auto_generation import AutomaticGeneration, ReadyAcquisition
 from roomsync.audio.capture import (
     AudioFeatureExtractor,
+    AudioPacket,
     CiderPlaybackExtrapolator,
     _render_meter,
 )
-from unittest.mock import Mock
-from roomsync.audio.capture import AudioPacket
-from roomsync.audio.feature_recorder import SongFeatureRecorder
-from roomsync.audio.cider import CiderTrack
-from array import array
-import ctypes as C
-from dataclasses import replace
-from unittest.mock import patch
+from roomsync.audio.capture_drain import EventPacketDrain, IsolatedPacketDrain
 from roomsync.audio.capture_timeline import SampleTimeline
-from roomsync.audio.feature_recorder import SongFeatureProfile
+from roomsync.audio.cider import CiderTrack
 from roomsync.audio.continuity import (
-    ProcessSource,
+    SENTINEL,
+    TICKS_PER_SECOND,
     ProcessAudioPacket,
-    ProcessQpcContinuity,
     ProcessContinuityError,
     ProcessQpcCapture,
-    TICKS_PER_SECOND,
-    SENTINEL,
+    ProcessQpcContinuity,
+    ProcessSource,
 )
+from roomsync.audio.feature_recorder import SongFeatureProfile, SongFeatureRecorder
 from roomsync.audio.loopback import Process
-import threading
-import time
-from types import SimpleNamespace
-from roomsync.audio.capture_drain import EventPacketDrain, IsolatedPacketDrain
-from roomsync.audio.approx_acquisition import can_restart_waiting_epoch
-import json
-from pathlib import Path
-import queue
-import tempfile
-from roomsync.audio.acquisition import AcquisitionExperiment, Observation, MetadataMonitor, analyze_evidence, run
-import numpy as np
-from roomsync.audio.approx_alignment import fingerprint, HOP
-from roomsync.audio.auto_generation import AutomaticGeneration, ReadyAcquisition
-from roomsync.engine.console import ConsoleReporter
 from roomsync.audio.provisional_playback import ProvisionalCache
-from tests.fixtures import track as autopilot_track
 from roomsync.engine.cache import TrackIdentity
-from dataclasses import asdict
-from roomsync.audio.approx_acquisition import ProvisionalAcquisition, estimated_crop
+from roomsync.engine.console import ConsoleReporter
 
-# --- test_audio_diagnose ---
-
-"""
-tests.test_audio_diagnose
-~~~~~~~~~~~~~~~~~~~~~~~~~
-Unit tests for roomsync.audio.capture:
-  - AudioFeatureExtractor (filterbank math, band separation, RMS, peak)
-  - CiderPlaybackExtrapolator (monotonic extrapolation, drift tracking, seek detection)
-  - Diagnostic rendering utilities
-"""
+from tests.fixtures import track as autopilot_track
 
 
 class TestAudioFeatureExtractor(unittest.TestCase):
@@ -229,9 +216,6 @@ class TestRenderMeter(unittest.TestCase):
         self.assertEqual(meter, "##########")
 
 
-# --- test_capture_boundaries ---
-
-
 class TestCaptureBoundaries(unittest.TestCase):
     def track(self, state, pos):
         return CiderTrack(
@@ -276,11 +260,6 @@ class TestCaptureBoundaries(unittest.TestCase):
         r.process_step(self.track("playing", 0), [0.0] * 47040, now_perf=100)
         r.process_step(self.track("stopped", 1), [], now_perf=101)
         self.assertFalse(r.current_profile.validate_completeness().is_valid)
-
-
-# --- test_process_continuity ---
-
-"""Deterministic tests; No live Cider or audio hardware is required."""
 
 
 def source():
@@ -571,11 +550,6 @@ class NativeDecoderSimulationTests(unittest.TestCase):
         self.assertEqual(error.exception.code, "capture_thread_changed")
 
 
-# --- test_playback_events ---
-
-"""Event-owner and epoch policy tests. No native audio or HTTP."""
-
-
 class FakeCapture:
     owners = []
     count = 8
@@ -764,11 +738,6 @@ class CounterObservations(unittest.TestCase):
         observe(e, 11.2, position=1.0, duration_ms=24000)
         observe(e, 11.3, position=0.5, duration_ms=24000)
         self.assertEqual(e.failure, "seek_or_replay")
-
-
-# --- test_supervised_acquisition ---
-
-"""Deterministic one-track experiment tests; no live Cider or audio hardware."""
 
 
 def track(identity="A", position=0.0, state="playing", duration_ms=2000, **changes):
@@ -1074,11 +1043,6 @@ class WorkerAndCleanupTests(unittest.TestCase):
             self.assertEqual(output.read_text(), "original")
 
 
-# --- test_autocapture_reliability ---
-
-"""Regression coverage for capture ownership, fingerprints and failure evidence."""
-
-
 def scalar_words(signal):
     """Original cached descriptor definition, independent of batch boundaries."""
     size = 4096
@@ -1167,20 +1131,6 @@ class FailureEvidence(unittest.TestCase):
         )
         self.assertTrue(any("+20.000 ms" in line for line in lines))
         self.assertTrue(any("fresh complete listen" in line for line in lines))
-
-
-# --- test_acquisition_reliability_recovery ---
-
-"""Regression tests for automatic show generation reliability recovery.
-
-Covers:
-1. Metadata queue overflow avoidance during capture retry/rearming.
-2. Delayed Cider initial transition completion acceptance (from: null).
-3. Natural track completion when player stops in final counter tick.
-4. Estimated crop dynamic bracket tolerance (recovering complete playbacks).
-5. QPC continuity gap classification (exact packet drops vs fractional discontinuities).
-6. Autopilot provisional playback enablement with dynamic palette opt-in.
-"""
 
 
 class MetadataQueueRecoveryTests(unittest.TestCase):

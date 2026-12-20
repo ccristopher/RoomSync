@@ -1,6 +1,4 @@
 """
-roomsync.hardware.govee_ble
-~~~~~~~~~~~~~~~~~~
 BLE client for the Govee H617A RGBIC LED strip.
 
 Protocol source / evidence basis
@@ -16,26 +14,26 @@ The following information is derived from community reverse-engineering:
     segmented color format, heartbeat interval
 
 STATUS OF EACH ITEM
-  ✓ Verified by multiple independent sources (community captures + HA thread)
-  ⚠ Assumed — plausible from related models, NOT yet confirmed on this unit
+  [verified] Verified by multiple independent sources (community captures + HA thread)
+  [assumed] Assumed — plausible from related models, NOT yet confirmed on this unit
 
 CHARACTERISTIC UUIDs
-  Write : 00010203-0405-0607-0809-0a0b0c0d2b11  ✓ (multiple sources)
-  Notify: 00010203-0405-0607-0809-0a0b0c0d2b10  ✓ (read-back / optional)
+  Write : 00010203-0405-0607-0809-0a0b0c0d2b11  [verified] (multiple sources)
+  Notify: 00010203-0405-0607-0809-0a0b0c0d2b10  [verified] (read-back / optional)
 
 PACKET FORMAT (all commands)
-  Byte  0    : 0x33  — fixed command header               ✓
-  Byte  1    : opcode                                      ✓
-  Bytes 2–18 : payload, zero-padded                        ✓
-  Byte 19    : XOR checksum of bytes 0–18                  ✓
+  Byte  0    : 0x33  — fixed command header               [verified]
+  Byte  1    : opcode                                      [verified]
+  Bytes 2–18 : payload, zero-padded                        [verified]
+  Byte 19    : XOR checksum of bytes 0–18                  [verified]
 
 POWER ON/OFF (opcode 0x01)
-  On  = [0x33, 0x01, 0x01, 0x00 × 16, 0x33]              ✓
-  Off = [0x33, 0x01, 0x00, 0x00 × 16, 0x32]              ✓
+  On  = [0x33, 0x01, 0x01, 0x00 × 16, 0x33]              [verified]
+  Off = [0x33, 0x01, 0x00, 0x00 × 16, 0x32]              [verified]
 
 BRIGHTNESS (opcode 0x04)
   [0x33, 0x04, level, 0x00 × 16, checksum]
-  level: 0x00 (0%) – 0x64 (100%)                          ✓
+  level: 0x00 (0%) – 0x64 (100%)                          [verified]
 
 COLOR — SEGMENTED FORMAT (opcodes 0x05 / sub 0x15)
   Plain RGB  (33 05 02 R G B …) is IGNORED by H617A firmware.
@@ -50,11 +48,11 @@ COLOR — SEGMENTED FORMAT (opcodes 0x05 / sub 0x15)
 HEARTBEAT (keep-alive)
   Frame: aa 01 00 … 00 ab
   H617A drops the BLE connection after ~10 s of inactivity.
-  Send every ~2 s to maintain a persistent session.        ✓ (HA thread)
+  Send every ~2 s to maintain a persistent session.        [verified] (HA thread)
 
 WRITE TYPE
   response=True (acknowledged Write Request) is recommended over
-  Write Without Response for reliability on Windows BLE stack.  ⚠ assumption
+  Write Without Response for reliability on Windows BLE stack.  [assumed] assumption
 
 Windows note
   On Windows, Bleak may represent the device address as a GUID string
@@ -65,17 +63,14 @@ Windows note
 
 from __future__ import annotations
 
-from roomsync.engine.timing_diagnostics import lifecycle, background_scope, ble_write
-
 import asyncio
 import logging
 import sys
 import time
-from typing import Optional
 
-# ---------------------------------------------------------------------------
+from roomsync.engine.timing_diagnostics import background_scope, ble_write, lifecycle
+
 # Optional import — fail with a clear message if bleak is not installed
-# ---------------------------------------------------------------------------
 try:
     from bleak import BleakClient, BleakScanner
     from bleak.exc import BleakError
@@ -93,16 +88,12 @@ except ImportError:  # pragma: no cover
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # BLE characteristic UUIDs
-# ---------------------------------------------------------------------------
 
 CHAR_WRITE_UUID = "00010203-0405-0607-0809-0a0b0c0d2b11"
 CHAR_NOTIFY_UUID = "00010203-0405-0607-0809-0a0b0c0d2b10"
 
-# ---------------------------------------------------------------------------
 # Protocol constants
-# ---------------------------------------------------------------------------
 
 _PACKET_LEN = 20  # every command frame is exactly 20 bytes
 _CMD_HEADER = 0x33  # fixed first byte of every control packet
@@ -123,9 +114,7 @@ SCAN_TIMEOUT_S = 8.0  # seconds for BleakScanner discovery pass
 GOVEE_NAME_PREFIXES = ("Govee_H617A", "GVH617A", "Govee H617A")
 
 
-# ---------------------------------------------------------------------------
 # Packet construction helpers
-# ---------------------------------------------------------------------------
 
 
 def _xor_checksum(data: list[int]) -> int:
@@ -253,9 +242,7 @@ def build_heartbeat_packet() -> bytes:
     return _build_packet([0xAA, 0x01])
 
 
-# ---------------------------------------------------------------------------
 # Device discovery
-# ---------------------------------------------------------------------------
 
 
 async def discover_h617a(
@@ -286,9 +273,9 @@ async def discover_h617a(
 
 
 async def find_h617a_device(
-    address: Optional[str] = None,
+    address: str | None = None,
     timeout: float = SCAN_TIMEOUT_S,
-) -> tuple[Optional[BLEDevice], float]:
+) -> tuple[BLEDevice | None, float]:
     """
     Search for an H617A device and return (BLEDevice, elapsed_ms).
 
@@ -305,7 +292,7 @@ async def find_h617a_device(
     tuple of (BLEDevice or None, elapsed_ms).
     """
     t0 = time.perf_counter()
-    device: Optional[BLEDevice] = None
+    device: BLEDevice | None = None
 
     if address:
         addr_clean = address.strip().lower()
@@ -351,9 +338,7 @@ async def clear_stale_pairing(address: str) -> bool:
     return False
 
 
-# ---------------------------------------------------------------------------
 # Device client
-# ---------------------------------------------------------------------------
 
 
 class GoveeBleDevice:
@@ -377,8 +362,8 @@ class GoveeBleDevice:
             self.address = target.address
             self._target = target
         self.segment_control_enabled = segment_control_enabled
-        self._client: Optional[BleakClient] = None
-        self._keepalive_task: Optional[asyncio.Task] = None
+        self._client: BleakClient | None = None
+        self._keepalive_task: asyncio.Task | None = None
 
         # Timing instrumentation (in milliseconds)
         self.connect_time_ms: float = 0.0
@@ -386,20 +371,16 @@ class GoveeBleDevice:
         self.last_write_time_ms: float = 0.0
         self.write_history: list[tuple[str, float]] = []
 
-    # ------------------------------------------------------------------
     # Context manager — connect / disconnect automatically
-    # ------------------------------------------------------------------
 
-    async def __aenter__(self) -> "GoveeBleDevice":
+    async def __aenter__(self) -> GoveeBleDevice:
         await self.connect()
         return self
 
     async def __aexit__(self, *_) -> None:
         await self.disconnect()
 
-    # ------------------------------------------------------------------
     # Connection management
-    # ------------------------------------------------------------------
 
     @lifecycle("connect")
     async def connect(self, timeout: float = CONNECT_TIMEOUT_S) -> float:
@@ -425,7 +406,7 @@ class GoveeBleDevice:
         t0 = time.perf_counter()
         try:
             await asyncio.wait_for(self._client.connect(), timeout=timeout)
-        except asyncio.TimeoutError as exc:
+        except TimeoutError as exc:
             await self._safe_disconnect()
             raise TimeoutError(
                 f"BLE connection to {self.address} timed out after {timeout:.0f} s.\n"
@@ -475,9 +456,7 @@ class GoveeBleDevice:
             finally:
                 self._client = None
 
-    # ------------------------------------------------------------------
     # GATT property inspection
-    # ------------------------------------------------------------------
 
     def get_characteristic_properties(self, uuid: str = CHAR_WRITE_UUID) -> list[str]:
         """
@@ -494,9 +473,7 @@ class GoveeBleDevice:
             return []
         return list(char.properties)
 
-    # ------------------------------------------------------------------
     # Public command methods
-    # ------------------------------------------------------------------
 
     async def turn_on(self) -> float:
         """Power the strip on. Returns write time in ms."""
@@ -540,9 +517,7 @@ class GoveeBleDevice:
             raise RuntimeError("H617A segment control is disabled")
         return await self._write(build_segment_color_packet(r, g, b, mask), label=f"segment_mask_{mask:04x}")
 
-    # ------------------------------------------------------------------
     # Keep-alive (long-session use only)
-    # ------------------------------------------------------------------
 
     async def start_keepalive(self, interval: float = HEARTBEAT_INTERVAL_S) -> None:
         """
@@ -581,9 +556,7 @@ class GoveeBleDevice:
                 if not self._client or not self._client.is_connected or consecutive_failures >= 3:
                     break
 
-    # ------------------------------------------------------------------
     # Internal write helper
-    # ------------------------------------------------------------------
 
     async def _write(
         self,
@@ -617,7 +590,7 @@ class GoveeBleDevice:
                 ble_write(self, self._client, CHAR_WRITE_UUID, packet, response=response),
                 timeout=timeout,
             )
-        except asyncio.TimeoutError as exc:
+        except TimeoutError as exc:
             raise TimeoutError(
                 f"Write to {CHAR_WRITE_UUID} timed out after {timeout:.0f} s.\n"
                 "  • The device may have disconnected (check LED blink pattern).\n"

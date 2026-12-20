@@ -11,13 +11,21 @@ const palette = [
   { name: 'Neutral', swatch: '#f5f5f5', dark: '#f5f5f5', light: '#0f0e12' },
 ];
 const modes = ['Light', 'Dark', 'System'] as const;
-type Mode = typeof modes[number];
+type Mode = (typeof modes)[number];
 
 function read(key: string) {
-  try { return localStorage.getItem(key); } catch { return null; }
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 function save(key: string, value: string) {
-  try { localStorage.setItem(key, value); } catch { /* Keep the current session usable. */ }
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* Keep the current session usable. */
+  }
 }
 
 export function useStudioSettings(active: boolean, onOpen?: () => void) {
@@ -37,11 +45,13 @@ export function useStudioSettings(active: boolean, onOpen?: () => void) {
   }, [active, open]);
   const [mode, setMode] = useState<Mode>(() => {
     const saved = read('roomsync.studioAppearance');
-    return modes.find(m => m === saved) ?? (read('roomsync.studioDark') === 'false' ? 'Light' : 'Dark');
+    return (
+      modes.find((m) => m === saved) ?? (read('roomsync.studioDark') === 'false' ? 'Light' : 'Dark')
+    );
   });
   const [accent, setAccent] = useState(() => {
     const saved = read('roomsync.studioAccent');
-    return palette.find(color => color.name === saved) ?? palette[0];
+    return palette.find((color) => color.name === saved) ?? palette[0];
   });
   const [systemDark, setSystemDark] = useState(false);
   useEffect(() => {
@@ -58,39 +68,85 @@ export function useStudioSettings(active: boolean, onOpen?: () => void) {
     close: () => setOpen(false),
     style: { '--studio-dark': accent.dark, '--studio-light': accent.light } as CSSProperties,
     menu: {
-      trigger: <button type="button" ref={trigger} className="theme-button" aria-label="Settings"
-      aria-expanded={open} aria-controls={'studio-panel'} onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round">
-        <path d="M3 5h3m4 0h11M3 12h11m4 0h3M3 19h5m4 0h9"/>
-        <circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/>
-      </svg>
-    </button>,
+      trigger: (
+        <button
+          type="button"
+          ref={trigger}
+          className="theme-button"
+          aria-label="Settings"
+          aria-expanded={open}
+          aria-controls={'studio-panel'}
+          onClick={() => {
+            if (!open) onOpen?.();
+            setOpen(!open);
+          }}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+          >
+            <path d="M3 5h3m4 0h11M3 12h11m4 0h3M3 19h5m4 0h9" />
+            <circle cx="8" cy="5" r="2" />
+            <circle cx="16" cy="12" r="2" />
+            <circle cx="10" cy="19" r="2" />
+          </svg>
+        </button>
+      ),
       panel: (
-        <section id="studio-panel" className="studio-disclosure" aria-label="Settings" inert={!open} data-open={open}>
+        <section
+          id="studio-panel"
+          className="studio-disclosure"
+          aria-label="Settings"
+          inert={!open}
+          data-open={open}
+        >
           <div className="disclosure-clip">
             <div className="settings-strip">
               <div className="settings-group">
                 <span>Appearance</span>
                 <div className="appearance-options" role="group" aria-label="Appearance">
-                  {modes.map(m => <button key={m} type="button" aria-pressed={mode === m}
-                    onClick={() => { setMode(m); save('roomsync.studioAppearance', m); }}>{m}</button>)}
+                  {modes.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={mode === m}
+                      onClick={() => {
+                        setMode(m);
+                        save('roomsync.studioAppearance', m);
+                      }}
+                    >
+                      {m}
+                    </button>
+                  ))}
                 </div>
               </div>
               <div className="settings-group">
                 <span>Accent color</span>
                 <div className="color-options" role="group" aria-label="Accent color">
-                  {palette.map(color => <button key={color.name} type="button"
-                    aria-label={color.name} aria-pressed={accent === color}
-                    onClick={() => { setAccent(color); save('roomsync.studioAccent', color.name); }}>
-                    <span style={{ backgroundColor: color.swatch }}/>
-                  </button>)}
+                  {palette.map((color) => (
+                    <button
+                      key={color.name}
+                      type="button"
+                      aria-label={color.name}
+                      aria-pressed={accent === color}
+                      onClick={() => {
+                        setAccent(color);
+                        save('roomsync.studioAccent', color.name);
+                      }}
+                    >
+                      <span style={{ backgroundColor: color.swatch }} />
+                    </button>
+                  ))}
                 </div>
                 <span className="accent-name">{accent.name}</span>
               </div>
             </div>
           </div>
         </section>
-      )
-    }
+      ),
+    },
   };
 }

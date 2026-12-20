@@ -6,20 +6,20 @@ No source-zero, acoustic latency or optical calibration is implied.
 
 from __future__ import annotations
 
-from collections import deque
-from dataclasses import asdict
 import hashlib
 import json
 import math
-from pathlib import Path
 import queue
 import time
 import urllib.request
+from collections import deque
+from dataclasses import asdict
+from pathlib import Path
 
 import numpy as np
 
-from roomsync.audio.approx_alignment import fingerprint, SCHEMA, RATE, HOP
 from roomsync.audio.approx_acquisition import PlaybackEvents
+from roomsync.audio.approx_alignment import HOP, RATE, SCHEMA, fingerprint
 
 SPAN = 600
 PCM_FRAMES = (SPAN - 1) * HOP + 4096  # 600 analysis frames; 6.075333s support
@@ -417,10 +417,10 @@ def summarize(result):
 
 
 def run(output, *, directory, prior_evidence, max_wait=600.0, deadline=900.0, mock=False, observed_duration_ms=None):
-    from roomsync.audio.capture_drain import EventPacketDrain
     from roomsync.audio.acquisition import MetadataMonitor
-    from roomsync.audio.loopback import process_snapshot, select_cider_tree
+    from roomsync.audio.capture_drain import EventPacketDrain
     from roomsync.audio.continuity import ProcessQpcContinuity
+    from roomsync.audio.loopback import process_snapshot, select_cider_tree
     from roomsync.engine.cache import TrackIdentity
     from roomsync.engine.choreography import CiderTimelineClock
 

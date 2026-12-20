@@ -1,6 +1,4 @@
 """
-roomsync.hardware.govee_lan
-~~~~~~~~~~~~~~~~~~
 Low-level UDP client for Govee's LAN Control protocol.
 
 Protocol reference (community-documented):
@@ -22,7 +20,6 @@ import json
 import logging
 import socket
 import time
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +102,7 @@ def discover(timeout: float = DISCOVERY_TIMEOUT_S) -> list[dict]:
                 devices.append(data)
             except (KeyError, json.JSONDecodeError):
                 pass  # Ignore malformed or unrelated packets
-    except socket.timeout:
+    except TimeoutError:
         pass
     finally:
         recv_sock.close()
@@ -129,7 +126,7 @@ class GoveeLanDevice:
     def __init__(self, ip: str, timeout: float = CONTROL_TIMEOUT_S):
         self.ip = ip
         self.timeout = timeout
-        self._send_sock: Optional[socket.socket] = None
+        self._send_sock: socket.socket | None = None
 
     def close(self) -> None:
         """Close persistent sockets if open."""
@@ -149,9 +146,7 @@ class GoveeLanDevice:
     def __del__(self) -> None:
         self.close()
 
-    # ------------------------------------------------------------------
     # Public command methods
-    # ------------------------------------------------------------------
 
     def turn_on(self) -> None:
         """Power the lamp on."""
@@ -198,11 +193,9 @@ class GoveeLanDevice:
             )
         self._send({"cmd": "colorwc", "data": {"color": {"r": 0, "g": 0, "b": 0}, "colorTemInKelvin": kelvin}})
 
-    # ------------------------------------------------------------------
     # Internal helpers & Diagnostics
-    # ------------------------------------------------------------------
 
-    def _send(self, msg_body: dict) -> Optional[dict]:
+    def _send(self, msg_body: dict) -> dict | None:
         """
         Encode and send one UDP command.
         Uses a persistent sending socket to avoid recreating sockets on every call.
@@ -231,12 +224,12 @@ class GoveeLanDevice:
         try:
             raw, _ = self._send_sock.recvfrom(4096)
             return json.loads(raw.decode())
-        except socket.timeout:
+        except TimeoutError:
             return None  # ACKs are optional; command likely sent successfully
         except json.JSONDecodeError:
             return None
 
-    def get_status(self, timeout: float = 1.0) -> Optional[dict]:
+    def get_status(self, timeout: float = 1.0) -> dict | None:
         """
         Query device status (power, brightness, color, kelvin) via 'devStatus' command.
 
@@ -276,7 +269,7 @@ class GoveeLanDevice:
                     msg = parsed.get("msg", {})
                     if msg.get("cmd") == "devStatus":
                         return msg.get("data")
-                except (socket.timeout, json.JSONDecodeError):
+                except (TimeoutError, json.JSONDecodeError):
                     return None
         finally:
             recv_sock.close()

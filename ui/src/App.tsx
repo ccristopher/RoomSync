@@ -25,16 +25,28 @@ function DemoApp() {
   const settings = useStudioSettings(true, () => setSelected(null));
   const { state, dispatch, setMaster, setFixture } = useSimulation();
   const model = demoPresentation(state);
-  return <div className="studio-view console-view" style={settings.style}>
-    <Instrument studio settings={settings.menu} dark={settings.dark} model={model}
-      selected={selected} onSelect={setSelected} setMaster={setMaster} setFixture={setFixture}
-      onPower={() => dispatch({ type: 'power' })}
-      onChill={() => dispatch({ type: 'toggleChill' })}
-      onAutopilot={() => dispatch({ type: 'autoProcessing' })}
-      onAtmosphereTap={() => dispatch({ type: 'mode', mode: model.baseMode === 'show' ? 'artwork' : 'show' })}
-      onPause={() => dispatch({ type: 'pause' })}
-      onSeek={time => dispatch({ type: 'seek', time })} />
-  </div>;
+  return (
+    <div className="studio-view console-view" style={settings.style}>
+      <Instrument
+        studio
+        settings={settings.menu}
+        dark={settings.dark}
+        model={model}
+        selected={selected}
+        onSelect={setSelected}
+        setMaster={setMaster}
+        setFixture={setFixture}
+        onPower={() => dispatch({ type: 'power' })}
+        onChill={() => dispatch({ type: 'toggleChill' })}
+        onAutopilot={() => dispatch({ type: 'autoProcessing' })}
+        onAtmosphereTap={() =>
+          dispatch({ type: 'mode', mode: model.baseMode === 'show' ? 'artwork' : 'show' })
+        }
+        onPause={() => dispatch({ type: 'pause' })}
+        onSeek={(time) => dispatch({ type: 'seek', time })}
+      />
+    </div>
+  );
 }
 
 function LiveApp() {
@@ -59,7 +71,12 @@ function LiveApp() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.shiftKey && e.altKey && (e.key === 'S' || e.key === 's' || e.code === 'KeyS')) {
+      if (
+        e.ctrlKey &&
+        e.shiftKey &&
+        e.altKey &&
+        (e.key === 'S' || e.key === 's' || e.code === 'KeyS')
+      ) {
         e.preventDefault();
         triggerSecretSimulator();
       }
@@ -76,12 +93,16 @@ function LiveApp() {
   const autopilot = useAutopilotControl(true, live.snapshot, connected);
   const model = livePresentation(live.snapshot, live.position, live.status, power.desired);
   model.canSetTrim = connected;
-  model.fixtures = model.fixtures.map(f => ({
+  model.fixtures = model.fixtures.map((f) => ({
     ...f,
     connectionPending: connections.states[f.id]?.pending,
     connectionDesired: connections.states[f.id]?.desired,
     connectionError: connections.states[f.id]?.error,
-    color: locks.states[f.id]?.desired ? (locks.states[f.id].desired === 'auto' ? null : locks.states[f.id].desired) : f.color,
+    color: locks.states[f.id]?.desired
+      ? locks.states[f.id].desired === 'auto'
+        ? null
+        : locks.states[f.id].desired
+      : f.color,
     colorPending: locks.states[f.id]?.pending,
     colorError: locks.states[f.id]?.error,
     trimInput: trims.states[f.id]?.desired ?? f.trim ?? undefined,
@@ -91,62 +112,81 @@ function LiveApp() {
   model.canSetAutopilot = connected && live.snapshot?.generationControllable === true;
   model.signals.autoPending = autopilot.pending;
   model.signals.autoDesired = autopilot.desired === null ? undefined : autopilot.desired === 1;
-  model.signals.statusLabel = autopilot.error ?? (autopilot.pending ? 'Autopilot request pending' : model.signals.statusLabel);
+  model.signals.statusLabel =
+    autopilot.error ??
+    (autopilot.pending ? 'Autopilot request pending' : model.signals.statusLabel);
   model.modePending = live.pending;
   model.chillPending = chill.pending;
   model.signals.chill = chill.desired === null ? model.signals.chill : chill.desired === 1;
   model.atmosphereMessage = live.commandError ?? chill.error ?? undefined;
   if (live.pendingMode) model.baseMode = live.pendingMode === 'concert' ? 'show' : 'artwork';
-  model.controlMessage = live.commandError ?? (live.pending ? 'Selecting lighting mode…' : model.controlMessage);
+  model.controlMessage =
+    live.commandError ?? (live.pending ? 'Selecting lighting mode…' : model.controlMessage);
   if (live.commandError) model.status = 'Try again';
   model.masterPending = master.pending;
   model.masterInput = master.desired ?? model.master;
-  model.masterMessage = master.error ?? (master.pending ? 'Updating brightness… Physical brightness is unverified.' : 'Master brightness · Physical brightness is unverified.');
-  if (master.error) { model.status = 'Try again'; model.controlMessage = master.error; }
+  model.masterMessage =
+    master.error ??
+    (master.pending
+      ? 'Updating brightness… Physical brightness is unverified.'
+      : 'Master brightness · Physical brightness is unverified.');
+  if (master.error) {
+    model.status = 'Try again';
+    model.controlMessage = master.error;
+  }
   model.powerPending = power.pending || model.powerPending;
   if (power.desired !== null) model.power = power.desired === 1;
-  model.powerMessage = power.error ?? (power.pending ? `Turning lights ${power.desired === 1 ? 'on' : 'off'}… Physical power is unverified.` : model.powerMessage);
-  if (power.error) { model.status = 'Try again'; model.controlMessage = power.error; }
-  else if (live.snapshot?.powerDispatch === 'partial_failure') {
+  model.powerMessage =
+    power.error ??
+    (power.pending
+      ? `Turning lights ${power.desired === 1 ? 'on' : 'off'}… Physical power is unverified.`
+      : model.powerMessage);
+  if (power.error) {
+    model.status = 'Try again';
+    model.controlMessage = power.error;
+  } else if (live.snapshot?.powerDispatch === 'partial_failure') {
     model.status = 'Power incomplete';
     model.controlMessage = model.powerMessage;
   } else if (live.snapshot?.powerDispatch === 'failed') {
     model.status = 'Power failed';
     model.controlMessage = model.powerMessage;
   }
-  if (autopilot.error) { model.status = 'Try again'; model.controlMessage = autopilot.error; }
+  if (autopilot.error) {
+    model.status = 'Try again';
+    model.controlMessage = autopilot.error;
+  }
   return (
     <div className="studio-view console-view" style={settings.style}>
-    <Instrument
-      studio
-      settings={settings.menu}
-      model={model}
-      dark={settings.dark}
-      selected={selected}
-      onSelect={id => {
-        if (id) settings.close();
-        setSelected(id);
-      }}
-      onPower={power.toggle}
-      onChill={chill.toggle}
-      onAutopilot={autopilot.toggle}
-      onAtmosphereTap={live.toggleMode}
-      onSecretSimulator={triggerSecretSimulator}
-      setMaster={master.request}
-      setFixture={(id, patch) => {
-        if ('connected' in patch) {
-          connections.request(id, patch.connected === true);
-        } else if ('color' in patch) {
-          if (patch.color === null) {
-            trims.request(id, 100);
-            if (!model.fixtures.find(f => f.id === id)?.colorLockKnown) return;
+      <Instrument
+        studio
+        settings={settings.menu}
+        model={model}
+        dark={settings.dark}
+        selected={selected}
+        onSelect={(id) => {
+          if (id) settings.close();
+          setSelected(id);
+        }}
+        onPower={power.toggle}
+        onChill={chill.toggle}
+        onAutopilot={autopilot.toggle}
+        onAtmosphereTap={live.toggleMode}
+        onSecretSimulator={triggerSecretSimulator}
+        setMaster={master.request}
+        setFixture={(id, patch) => {
+          if ('connected' in patch) {
+            connections.request(id, patch.connected === true);
+          } else if ('color' in patch) {
+            if (patch.color === null) {
+              trims.request(id, 100);
+              if (!model.fixtures.find((f) => f.id === id)?.colorLockKnown) return;
+            }
+            locks.request(id, patch.color ?? 'auto');
+          } else if (patch.brightness !== undefined) {
+            trims.request(id, patch.brightness);
           }
-          locks.request(id, patch.color ?? 'auto');
-        } else if (patch.brightness !== undefined) {
-          trims.request(id, patch.brightness);
-        }
-      }}
-    />
+        }}
+      />
     </div>
   );
 }

@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 import math
 import os
-from pathlib import Path
 import tempfile
+from pathlib import Path
 from typing import Any
 
 VALID_FIXTURE_KEYS = ("h6076", "h617a", "zengge")

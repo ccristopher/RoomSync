@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import ctypes as ct
-from ctypes import wintypes as wt
 import logging
 import sys
+from ctypes import wintypes as wt
 
 
 def install_window_controls(window):

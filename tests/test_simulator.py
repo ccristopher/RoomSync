@@ -15,20 +15,23 @@ from __future__ import annotations
 import asyncio
 import http.client
 import json
-from pathlib import Path
 import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+
 import numpy as np
 from roomsync.audio.approx_generation import (
     SIMULATOR_PAIR_SCHEMA,
     analyze_provisional,
     save_simulator_pair,
 )
+from roomsync.desktop.app import build_parser as build_desktop_parser
 from roomsync.engine.choreography import ChoreographyPlayer
+from roomsync.hardware.unified import UnifiedLightingController
 from roomsync.simulator.server import (
     DualConcertSimulationEngine,
     LiveAppMirror,
@@ -38,8 +41,6 @@ from roomsync.simulator.server import (
     discover_song_catalog,
     match_catalog_song,
 )
-from roomsync.desktop.app import build_parser as build_desktop_parser
-from roomsync.hardware.unified import UnifiedLightingController
 
 
 class TestSimulatorLightAdapter(unittest.TestCase):
@@ -561,8 +562,9 @@ class TestLiveAppMirrorAndDesktopFlags(unittest.TestCase):
         import urllib.error
         import urllib.request
         from unittest.mock import patch
-        from roomsync.simulator.server import DesktopConsoleTailer
+
         from roomsync.desktop.state_api import StateAPI
+        from roomsync.simulator.server import DesktopConsoleTailer
 
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "desktop.log"

@@ -8,12 +8,12 @@ This is an experimental source, NOT an automatic acquisition approval.
 from __future__ import annotations
 
 import ctypes as C
-from dataclasses import dataclass
 import json
 import subprocess
 import sys
 import threading
 import uuid
+from dataclasses import dataclass
 
 from roomsync.audio.capture import WasapiLoopbackCapture
 

@@ -3,25 +3,25 @@
 Generation is never invoked. The Autopilot render loop remains the output owner.
 """
 
-from collections import deque
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
 import math
-from pathlib import Path
 import queue
 import threading
 import time
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+from pathlib import Path
 
-from roomsync.engine.cache import TrackIdentity, SUPPORTED_TIMELINES
-from roomsync.engine.choreography import ChoreographyTimeline, CiderTimelineClock
-from roomsync.audio.approx_alignment import RATE, HOP, SCHEMA, MAX_FINGERPRINT_WORDS
+from roomsync.audio.approx_alignment import HOP, MAX_FINGERPRINT_WORDS, RATE, SCHEMA
 from roomsync.audio.approx_generation import load_bundle
-from roomsync.audio.fast_sync import Candidate, pcm_frames, extract, clock_at, short_match, independent_validation_start
-from roomsync.audio.content_sync import ContentClock, TimingGuard, qpc_domain_evidence
 from roomsync.audio.capture_drain import EventPacketDrain
-from roomsync.audio.continuity import ProcessQpcContinuity
-from roomsync.audio.loopback import find_cider_root
 from roomsync.audio.cider_compat import CompatiblePlaybackEvents
+from roomsync.audio.content_sync import ContentClock, TimingGuard, qpc_domain_evidence
+from roomsync.audio.continuity import ProcessQpcContinuity
+from roomsync.audio.fast_sync import Candidate, clock_at, extract, independent_validation_start, pcm_frames, short_match
+from roomsync.audio.loopback import find_cider_root
+from roomsync.engine.cache import SUPPORTED_TIMELINES, TrackIdentity
+from roomsync.engine.choreography import ChoreographyTimeline, CiderTimelineClock
 
 
 def validate_reference(path):

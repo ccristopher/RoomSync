@@ -1,23 +1,24 @@
 """Cached observations and a narrowly scoped, engine-owned control intent API."""
 
 import asyncio
-from concurrent.futures import Future, TimeoutError
-from dataclasses import asdict
-from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+import hmac
 import json
 import os
-from pathlib import Path
+import secrets
 import socket
 import subprocess
 import sys
 import threading
 import time
 import urllib.request
-from urllib.parse import unquote, urlsplit
 import uuid
 import webbrowser
-import secrets
-import hmac
+from concurrent.futures import Future, TimeoutError
+from dataclasses import asdict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
 from roomsync.engine.score_preview import ScorePreviewCache
 
 

@@ -1,6 +1,4 @@
 """
-roomsync.engine.show_model
-~~~~~~~~~~~~~~~~~~~
 Core show-definition data models and timeline structures.
 
 Defines the data models describing a lighting show:
@@ -18,20 +16,21 @@ Defines the data models describing a lighting show:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
 import logging
 import os
 import tempfile
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
 
 from roomsync.engine.effects import EffectConfig
 from roomsync.engine.transition import (
-    smoothstep,
-    smootherstep,
-    linear,
     cubic_ease_in_out,
     interpolate_color,
+    linear,
+    smootherstep,
+    smoothstep,
 )
 
 logger = logging.getLogger(__name__)
@@ -61,18 +60,14 @@ __all__ = [
     "format_timeline_preview",
 ]
 
-# ---------------------------------------------------------------------------
 # Device Role Definitions
-# ---------------------------------------------------------------------------
 ROLE_PRIMARY_ATMOSPHERE = "h6076"  # Govee H6076 Floor Lamp: Primary atmospheric room lighting
 ROLE_ACCENT_MOVEMENT = "h617a"  # Govee H617A LED Strip: Supporting color movement & accents
 ROLE_BACKGROUND_SCENE = "zengge"  # ZENGGE Sunset Projector: Atmospheric backdrop / scene wash
 
 
-# ---------------------------------------------------------------------------
 # Easing Function Map
-# ---------------------------------------------------------------------------
-EASING_MAP: Dict[str, Callable[[float], float]] = {
+EASING_MAP: dict[str, Callable[[float], float]] = {
     "smoothstep": smoothstep,
     "smootherstep": smootherstep,
     "linear": linear,
@@ -90,22 +85,20 @@ def resolve_easing(name: str) -> Callable[[float], float]:
     return smoothstep
 
 
-# ---------------------------------------------------------------------------
 # Timeline Data Models
-# ---------------------------------------------------------------------------
 
 
 @dataclass
 class DeviceLightingTarget:
     """Target lighting configuration for a specific device or role."""
 
-    color: Tuple[int, int, int]
-    brightness: Optional[int] = None
-    accent: Optional[Dict[str, Any]] = None
-    segment_groups: Optional[List[Tuple[Tuple[int, int, int], int]]] = None
+    color: tuple[int, int, int]
+    brightness: int | None = None
+    accent: dict[str, Any] | None = None
+    segment_groups: list[tuple[tuple[int, int, int], int]] | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
-        d: Dict[str, Any] = {"color": list(self.color)}
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {"color": list(self.color)}
         if self.brightness is not None:
             d["brightness"] = self.brightness
         if self.accent is not None:
@@ -115,7 +108,7 @@ class DeviceLightingTarget:
         return d
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> DeviceLightingTarget:
+    def from_dict(cls, data: dict[str, Any]) -> DeviceLightingTarget:
         raw_color = data.get("color", [0, 0, 0])
         r = max(0, min(255, int(raw_color[0])))
         g = max(0, min(255, int(raw_color[1])))
@@ -124,9 +117,9 @@ class DeviceLightingTarget:
         if brightness is not None:
             brightness = max(0, min(100, int(brightness)))
         raw_groups = data.get("segment_groups")
-        segment_groups: Optional[List[Tuple[Tuple[int, int, int], int]]] = None
+        segment_groups: list[tuple[tuple[int, int, int], int]] | None = None
         if isinstance(raw_groups, list) and raw_groups:
-            parsed_groups: List[Tuple[Tuple[int, int, int], int]] = []
+            parsed_groups: list[tuple[tuple[int, int, int], int]] = []
             for item in raw_groups:
                 if isinstance(item, dict) and "color" in item and "mask" in item:
                     c = item["color"]
@@ -174,7 +167,7 @@ class AccentConfig:
     accent_hz: float = 8.0
     mode: str = "contrast"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "hold_s": round(self.hold_s, 3),
             "decay_s": round(self.decay_s, 3),
@@ -184,7 +177,7 @@ class AccentConfig:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> AccentConfig:
+    def from_dict(cls, data: dict[str, Any]) -> AccentConfig:
         return cls(
             hold_s=max(0.01, float(data.get("hold_s", 0.15))),
             decay_s=max(0.01, float(data.get("decay_s", 0.20))),
@@ -203,11 +196,11 @@ class ChoreographyCue:
     section: str = ""
     transition_s: float = 0.0  # 0.0 = instant scene cut
     easing: str = "smoothstep"
-    devices: Dict[str, DeviceLightingTarget] = field(default_factory=dict)
+    devices: dict[str, DeviceLightingTarget] = field(default_factory=dict)
     cue_type: str = "scene"  # "scene", "accent", "bloom", "impact", "sweep", "twinkle", "effect", or preset names
-    accent_config: Optional[AccentConfig] = None
-    effect_config: Optional[EffectConfig] = None
-    target_hit_time_s: Optional[float] = None
+    accent_config: AccentConfig | None = None
+    effect_config: EffectConfig | None = None
+    target_hit_time_s: float | None = None
 
     def __post_init__(self) -> None:
         if self.effect_config is None:
@@ -273,8 +266,8 @@ class ChoreographyCue:
         """True if this cue represents a temporary overlay (accent or effect) rather than a persistent base scene."""
         return self.is_accent or self.is_effect
 
-    def to_dict(self) -> Dict[str, Any]:
-        d: Dict[str, Any] = {
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {
             "time_s": round(self.time_s, 3),
             "label": self.label,
             "section": self.section,
@@ -293,7 +286,7 @@ class ChoreographyCue:
         return d
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> ChoreographyCue:
+    def from_dict(cls, data: dict[str, Any]) -> ChoreographyCue:
         time_s = max(0.0, float(data.get("time_s", 0.0)))
         transition_s = max(0.0, float(data.get("transition_s", 0.0)))
         easing = str(data.get("easing", "smoothstep")).lower()
@@ -326,7 +319,7 @@ class ChoreographyCue:
             effect_config = None
 
         devices_raw = data.get("devices", {})
-        devices: Dict[str, DeviceLightingTarget] = {}
+        devices: dict[str, DeviceLightingTarget] = {}
         for dev_key, dev_val in devices_raw.items():
             if isinstance(dev_val, dict):
                 devices[dev_key.lower()] = DeviceLightingTarget.from_dict(dev_val)
@@ -359,7 +352,7 @@ class ChoreographySection:
     description: str = ""
     palette_name: str = ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "start_s": round(self.start_s, 3),
@@ -369,7 +362,7 @@ class ChoreographySection:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> ChoreographySection:
+    def from_dict(cls, data: dict[str, Any]) -> ChoreographySection:
         return cls(
             name=str(data.get("name", "")),
             start_s=max(0.0, float(data.get("start_s", 0.0))),
@@ -387,9 +380,9 @@ class ChoreographyTimeline:
     artist: str = ""
     duration_s: float = 0.0
     version: str = "1.0"
-    sections: List[ChoreographySection] = field(default_factory=list)
-    cues: List[ChoreographyCue] = field(default_factory=list)
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    sections: list[ChoreographySection] = field(default_factory=list)
+    cues: list[ChoreographyCue] = field(default_factory=list)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.resolve_anticipatory_cues()
@@ -443,16 +436,16 @@ class ChoreographyTimeline:
 
         self.cues.sort(key=lambda c: c.time_s)
 
-    def get_section_at(self, time_s: float) -> Optional[ChoreographySection]:
+    def get_section_at(self, time_s: float) -> ChoreographySection | None:
         """Find the musical section active at time_s."""
         for s in self.sections:
             if s.start_s <= time_s < s.end_s:
                 return s
         return None
 
-    def get_active_cue_at(self, time_s: float) -> Optional[ChoreographyCue]:
+    def get_active_cue_at(self, time_s: float) -> ChoreographyCue | None:
         """Find the most recent cue that has fired at or before time_s."""
-        active: Optional[ChoreographyCue] = None
+        active: ChoreographyCue | None = None
         for cue in self.cues:
             if cue.time_s <= time_s:
                 active = cue
@@ -463,8 +456,8 @@ class ChoreographyTimeline:
     def reconstruct_scene_at(
         self,
         time_s: float,
-        device_keys: Optional[List[str]] = None,
-    ) -> Tuple[Dict[str, Tuple[int, int, int]], Dict[str, int]]:
+        device_keys: list[str] | None = None,
+    ) -> tuple[dict[str, tuple[int, int, int]], dict[str, int]]:
         """
         Reconstruct the exact target lighting scene across all specified fixtures
         at timestamp time_s without replaying intermediate cues.
@@ -482,8 +475,8 @@ class ChoreographyTimeline:
         if device_keys is None:
             device_keys = [ROLE_PRIMARY_ATMOSPHERE, ROLE_ACCENT_MOVEMENT, ROLE_BACKGROUND_SCENE]
 
-        colors: Dict[str, Tuple[int, int, int]] = {}
-        brightnesses: Dict[str, int] = {}
+        colors: dict[str, tuple[int, int, int]] = {}
+        brightnesses: dict[str, int] = {}
 
         # Cues occurring at or before time_s
         cues_before = [c for c in self.cues if c.time_s <= time_s]
@@ -491,7 +484,7 @@ class ChoreographyTimeline:
         for dev in device_keys:
             # Find the most recent cue targeting this device (explicitly or via 'all')
             active_cue_idx = -1
-            target_obj: Optional[DeviceLightingTarget] = None
+            target_obj: DeviceLightingTarget | None = None
             for idx in range(len(cues_before) - 1, -1, -1):
                 c = cues_before[idx]
                 if c.is_overlay:
@@ -525,7 +518,7 @@ class ChoreographyTimeline:
             ):
                 # Mid-transition: find start color & brightness from the prior cue targeting this device
                 prior_color = (0, 0, 0)
-                prior_brightness: Optional[int] = None
+                prior_brightness: int | None = None
                 for p_idx in range(active_cue_idx - 1, -1, -1):
                     pc = cues_before[p_idx]
                     if pc.is_overlay:
@@ -560,12 +553,12 @@ class ChoreographyTimeline:
     def reconstruct_segment_groups_at(
         self,
         time_s: float,
-        device_keys: Optional[List[str]] = None,
-    ) -> Dict[str, List[Tuple[Tuple[int, int, int], int]]]:
+        device_keys: list[str] | None = None,
+    ) -> dict[str, list[tuple[tuple[int, int, int], int]]]:
         """Return any active sculpted base segment groups per device at time_s."""
         if device_keys is None:
             device_keys = [ROLE_PRIMARY_ATMOSPHERE, ROLE_ACCENT_MOVEMENT, ROLE_BACKGROUND_SCENE]
-        groups: Dict[str, List[Tuple[Tuple[int, int, int], int]]] = {}
+        groups: dict[str, list[tuple[tuple[int, int, int], int]]] = {}
         cues_before = [c for c in self.cues if c.time_s <= time_s]
         for dev in device_keys:
             for idx in range(len(cues_before) - 1, -1, -1):
@@ -581,10 +574,10 @@ class ChoreographyTimeline:
 
     def matches_track(
         self,
-        track_id: Optional[str] = None,
-        title: Optional[str] = None,
-        artist: Optional[str] = None,
-        identifier: Optional[str] = None,
+        track_id: str | None = None,
+        title: str | None = None,
+        artist: str | None = None,
+        identifier: str | None = None,
     ) -> bool:
         """
         Check whether this timeline matches a given track based on stable metadata.
@@ -625,7 +618,7 @@ class ChoreographyTimeline:
 
         return False
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "version": self.version,
             "title": self.title,
@@ -637,7 +630,7 @@ class ChoreographyTimeline:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> ChoreographyTimeline:
+    def from_dict(cls, data: dict[str, Any]) -> ChoreographyTimeline:
         title = str(data.get("title", "Untitled Choreography"))
         artist = str(data.get("artist", ""))
         duration_s = max(0.0, float(data.get("duration_s", 0.0)))
@@ -661,16 +654,14 @@ class ChoreographyTimeline:
         )
 
 
-# ---------------------------------------------------------------------------
 # Contrast-Aware Accent Generation
-# ---------------------------------------------------------------------------
 
 
 def generate_contrast_accent(
-    base_colors: Dict[str, Tuple[int, int, int]],
-    base_brightness: Dict[str, int],
-    override_devices: Optional[Dict[str, DeviceLightingTarget]] = None,
-) -> Tuple[Dict[str, Tuple[int, int, int]], Dict[str, int]]:
+    base_colors: dict[str, tuple[int, int, int]],
+    base_brightness: dict[str, int],
+    override_devices: dict[str, DeviceLightingTarget] | None = None,
+) -> tuple[dict[str, tuple[int, int, int]], dict[str, int]]:
     """
     Generate contrast-aware, complementary accent hit colors and brightness
     across all three fixtures (H6076 floor lamp, H617A LED strip, ZENGGE projector)
@@ -710,8 +701,8 @@ def generate_contrast_accent(
     # Check if this is a high-energy baseline (e.g. The Drop)
     is_high_baseline = (b_strip >= 70 or b_lamp >= 70) and (l_strip > 140 or l_lamp > 140 or b_strip >= 85)
 
-    accent_colors: Dict[str, Tuple[int, int, int]] = {}
-    accent_brightness: Dict[str, int] = {}
+    accent_colors: dict[str, tuple[int, int, int]] = {}
+    accent_brightness: dict[str, int] = {}
 
     if is_high_baseline:
         # High-energy baseline: Use CHROMATIC CONTRAST
@@ -779,10 +770,10 @@ def generate_contrast_accent(
     return accent_colors, accent_brightness
 
 
-def load_timeline_json(filepath_or_str: Union[str, os.PathLike]) -> ChoreographyTimeline:
+def load_timeline_json(filepath_or_str: str | os.PathLike) -> ChoreographyTimeline:
     """Load and parse a ChoreographyTimeline from a JSON file path or raw JSON string."""
     if isinstance(filepath_or_str, os.PathLike) or os.path.isfile(filepath_or_str):
-        with open(filepath_or_str, "r", encoding="utf-8") as f:
+        with open(filepath_or_str, encoding="utf-8") as f:
             data = json.load(f)
     else:
         data = json.loads(filepath_or_str)
@@ -810,13 +801,13 @@ def save_timeline_json(timeline: ChoreographyTimeline, filepath: str) -> None:
 
 
 def find_matching_timeline(
-    track_id: Optional[str] = None,
-    title: Optional[str] = None,
-    artist: Optional[str] = None,
-    identifier: Optional[str] = None,
-    search_dirs: Optional[List[str]] = None,
+    track_id: str | None = None,
+    title: str | None = None,
+    artist: str | None = None,
+    identifier: str | None = None,
+    search_dirs: list[str] | None = None,
     prefer_auto: bool = False,
-) -> Optional[Tuple[ChoreographyTimeline, str]]:
+) -> tuple[ChoreographyTimeline, str] | None:
     """
     Search directories for an authored choreography timeline JSON file matching
     the specified track metadata.
@@ -866,9 +857,7 @@ def find_matching_timeline(
     return None
 
 
-# ---------------------------------------------------------------------------
-# Authored Sample Timeline (Phase 5 Concert Prototype)
-# ---------------------------------------------------------------------------
+# Built-in sample timeline
 
 DEFAULT_CONCERT_PROTOTYPE_TIMELINE = ChoreographyTimeline(
     title="RoomSync Concert Prototype - Nocturne & Impact",
@@ -1060,14 +1049,12 @@ DEFAULT_CONCERT_PROTOTYPE_TIMELINE = ChoreographyTimeline(
 )
 
 
-# ---------------------------------------------------------------------------
 # Visual Timeline Preview Formatter
-# ---------------------------------------------------------------------------
 
 
 def format_timeline_preview(timeline: ChoreographyTimeline) -> str:
     """Format a human-readable ASCII table preview of the choreography timeline."""
-    lines: List[str] = []
+    lines: list[str] = []
     lines.append("=" * 80)
     lines.append("ROOMSYNC CONCERT CHOREOGRAPHY TIMELINE PREVIEW")
     lines.append(f"Title   : {timeline.title}")

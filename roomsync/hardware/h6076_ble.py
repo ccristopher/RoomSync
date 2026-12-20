@@ -1,6 +1,4 @@
 """
-roomsync.hardware.h6076_ble
-~~~~~~~~~~~~~~~~~~
 Standalone Bluetooth Low Energy (BLE) client for the Govee H6076 RGBIC Floor Lamp.
 
 Protocol source & evidence basis
@@ -35,19 +33,19 @@ Reverse-engineered from community analysis and physical device inspection:
 from __future__ import annotations
 
 import argparse
-from roomsync.hardware.lock import hardware_session
-from roomsync.engine.timing_diagnostics import lifecycle, background_scope, ble_write, observed_lock
-
 import asyncio
 import logging
 import math
 import sys
 import time
-from typing import Optional, Union, Dict, Any, List, Tuple
+from typing import Any
+
+from roomsync.engine.timing_diagnostics import background_scope, ble_write, lifecycle, observed_lock
+from roomsync.hardware.lock import hardware_session
 
 try:
     from bleak import BleakClient, BleakScanner
-    from bleak.exc import BleakError, BleakDeviceNotFoundError
+    from bleak.exc import BleakDeviceNotFoundError, BleakError
 
     try:
         from bleak.backends.device import BLEDevice
@@ -62,16 +60,12 @@ except ImportError:  # pragma: no cover
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # BLE Characteristic UUIDs
-# ---------------------------------------------------------------------------
 
 CHAR_WRITE_UUID = "00010203-0405-0607-0809-0a0b0c0d2b11"
 CHAR_NOTIFY_UUID = "00010203-0405-0607-0809-0a0b0c0d2b10"
 
-# ---------------------------------------------------------------------------
 # Device Constants & Protocol Parameters
-# ---------------------------------------------------------------------------
 
 GOVEE_H6076_PREFIXES = ("Govee_H6076", "GVH6076", "H6076")
 
@@ -94,12 +88,10 @@ HEARTBEAT_INTERVAL_S = 2.0
 SCAN_TIMEOUT_S = 8.0
 
 
-# ---------------------------------------------------------------------------
 # Packet Construction Helpers
-# ---------------------------------------------------------------------------
 
 
-def _xor_checksum(data: Union[bytes, bytearray, List[int]]) -> int:
+def _xor_checksum(data: bytes | bytearray | list[int]) -> int:
     """XOR all bytes and return the result masked to 8 bits."""
     result = 0
     for b in data:
@@ -107,7 +99,7 @@ def _xor_checksum(data: Union[bytes, bytearray, List[int]]) -> int:
     return result & 0xFF
 
 
-def _build_packet(payload: List[int], header: int = _CMD_HEADER) -> bytes:
+def _build_packet(payload: list[int], header: int = _CMD_HEADER) -> bytes:
     """
     Construct a 20-byte Govee packet with the specified header and XOR checksum.
     Payload represents bytes 1 through len(payload). Total body is padded to 19 bytes.
@@ -182,7 +174,7 @@ def build_color_packet(
 
 
 def build_segment_color_packet(
-    segments: List[int],
+    segments: list[int],
     r: int,
     g: int,
     b: int,
@@ -252,12 +244,10 @@ def build_status_query(domain: int, param: int = 0) -> bytes:
     return _build_packet([domain, param], header=_QUERY_HEADER)
 
 
-# ---------------------------------------------------------------------------
 # Notification Parsing Helpers
-# ---------------------------------------------------------------------------
 
 
-def parse_status_frame(data: bytes) -> Optional[Dict[str, Any]]:
+def parse_status_frame(data: bytes) -> dict[str, Any] | None:
     """
     Parse an incoming 20-byte notification frame from characteristic 0x2B10.
     Handles 0xAA query response frames and 0x33 command acknowledgement frames.
@@ -284,7 +274,7 @@ def parse_status_frame(data: bytes) -> Optional[Dict[str, Any]]:
         return None
 
     domain = data[1]
-    result: Dict[str, Any] = {"domain": domain}
+    result: dict[str, Any] = {"domain": domain}
 
     if domain == 0x01:
         # Power
@@ -318,7 +308,7 @@ def parse_status_frame(data: bytes) -> Optional[Dict[str, Any]]:
         result["type"] = "segments"
         page = data[2]
         result["page"] = page
-        segments: Dict[int, Dict[str, Any]] = {}
+        segments: dict[int, dict[str, Any]] = {}
         for s in range(4):
             seg_idx = (page - 1) * 4 + s + 1
             if seg_idx <= H6076_SEGMENT_COUNT:
@@ -337,14 +327,12 @@ def parse_status_frame(data: bytes) -> Optional[Dict[str, Any]]:
     return result
 
 
-# ---------------------------------------------------------------------------
 # Device Discovery
-# ---------------------------------------------------------------------------
 
 
 async def discover_h6076(
     timeout: float = SCAN_TIMEOUT_S,
-) -> List[Tuple[str, str]]:
+) -> list[tuple[str, str]]:
     """
     Scan for nearby Govee H6076 devices via BLE advertisement.
     Returns list of (address, local_name) tuples.
@@ -353,7 +341,7 @@ async def discover_h6076(
         raise RuntimeError("Bleak package is not available.")
 
     logger.debug("Starting H6076 BLE discovery (%.1f s)...", timeout)
-    found: List[Tuple[str, str]] = []
+    found: list[tuple[str, str]] = []
     devices = await BleakScanner.discover(timeout=timeout)
     for dev in devices:
         name = dev.name or ""
@@ -363,9 +351,9 @@ async def discover_h6076(
 
 
 async def find_h6076_device(
-    address: Optional[str] = None,
+    address: str | None = None,
     timeout: float = SCAN_TIMEOUT_S,
-) -> Tuple[Optional[BLEDevice], float]:
+) -> tuple[BLEDevice | None, float]:
     """
     Find an H6076 device by address or name filter, terminating scan immediately upon discovery.
     Returns (BLEDevice or None, scan_duration_ms).
@@ -374,7 +362,7 @@ async def find_h6076_device(
         raise RuntimeError("Bleak package is not available.")
 
     t0 = time.perf_counter()
-    device: Optional[BLEDevice] = None
+    device: BLEDevice | None = None
 
     if address:
         addr_clean = address.strip().lower()
@@ -420,9 +408,7 @@ async def clear_stale_pairing(address: str) -> bool:
     return False
 
 
-# ---------------------------------------------------------------------------
 # H6076 BLE Device Controller
-# ---------------------------------------------------------------------------
 
 
 class H6076BleDevice:
@@ -432,7 +418,7 @@ class H6076BleDevice:
 
     def __init__(
         self,
-        target: Union[str, BLEDevice],
+        target: str | BLEDevice,
         connect_timeout: float = CONNECT_TIMEOUT_S,
         write_timeout: float = WRITE_TIMEOUT_S,
         write_with_response: bool = True,
@@ -449,12 +435,12 @@ class H6076BleDevice:
         self.auto_reconnect = auto_reconnect
         self.enable_notifications = enable_notifications
 
-        self._client: Optional[BleakClient] = None
-        self._keepalive_task: Optional[asyncio.Task] = None
+        self._client: BleakClient | None = None
+        self._keepalive_task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
-        self._latest_state: Dict[str, Any] = {}
+        self._latest_state: dict[str, Any] = {}
         self._notify_active = False
-        self._notify_subscribers: List[asyncio.Queue] = []
+        self._notify_subscribers: list[asyncio.Queue] = []
         self._write_char_available: bool = False
         self._last_reconnect_attempt: float = 0.0
 
@@ -486,7 +472,7 @@ class H6076BleDevice:
         if self._client is not None:
             await self.disconnect()
 
-        last_exc: Optional[Exception] = None
+        last_exc: Exception | None = None
         for attempt in range(2):
             try:
                 t0 = time.perf_counter()
@@ -737,7 +723,7 @@ class H6076BleDevice:
 
     async def set_segments_color(
         self,
-        segments: List[int],
+        segments: list[int],
         r: int,
         g: int,
         b: int,
@@ -753,7 +739,7 @@ class H6076BleDevice:
         """Send color temperature command (2700K - 6500K). Returns write latency in ms."""
         return await self._write(build_color_temp_packet(kelvin, mask=mask))
 
-    async def get_status(self, timeout: float = 1.5) -> Dict[str, Any]:
+    async def get_status(self, timeout: float = 1.5) -> dict[str, Any]:
         """
         Query device power, brightness, mode, and segment RGB states via BLE queries.
         Uses queue-based notification reception with bounded wait.
@@ -802,7 +788,7 @@ class H6076BleDevice:
                         and len(segs) >= H6076_SEGMENT_COUNT
                     ):
                         break
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     pass
 
             return dict(self._latest_state)
@@ -815,7 +801,7 @@ class H6076BleDevice:
                     pass
                 self._notify_active = False
 
-    async def __aenter__(self) -> "H6076BleDevice":
+    async def __aenter__(self) -> H6076BleDevice:
         await self.connect()
         return self
 
@@ -823,11 +809,9 @@ class H6076BleDevice:
         await self.disconnect()
 
 
-# ---------------------------------------------------------------------------
 # CLI & Standalone Benchmark Routine
-# ---------------------------------------------------------------------------
 
-PRESET_COLORS: Dict[str, Tuple[int, int, int]] = {
+PRESET_COLORS: dict[str, tuple[int, int, int]] = {
     "red": (255, 0, 0),
     "green": (0, 255, 0),
     "blue": (0, 0, 255),
@@ -840,7 +824,7 @@ PRESET_COLORS: Dict[str, Tuple[int, int, int]] = {
     "warm_white": (255, 180, 100),
 }
 
-BENCHMARK_CYCLE: List[Tuple[str, int, int, int]] = [
+BENCHMARK_CYCLE: list[tuple[str, int, int, int]] = [
     ("Red", 255, 0, 0),
     ("Green", 0, 255, 0),
     ("Blue", 0, 0, 255),
@@ -878,7 +862,7 @@ async def run_cycle_benchmark(
     q = device.register_notification_queue()
 
     palette = (BENCHMARK_CYCLE * math.ceil(count / len(BENCHMARK_CYCLE)))[:count]
-    ack_latencies: List[float] = []
+    ack_latencies: list[float] = []
     ack_count = 0
     confirmed_matches = 0
     confirmed_mismatches = 0
@@ -932,7 +916,7 @@ async def run_cycle_benchmark(
                         if frame.get("type") == "segments" and 1 in frame.get("segments", {}):
                             rep_rgb = frame["segments"][1].get("rgb")
                             break
-                    except asyncio.TimeoutError:
+                    except TimeoutError:
                         break
 
                 if rep_rgb is not None:

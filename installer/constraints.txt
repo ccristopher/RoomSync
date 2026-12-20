@@ -1,10 +1,5 @@
-# RoomSync - Verified Python Dependency Constraints
-# =============================================================================
-# Verified on Windows 10/11 x64 (compatible with Python 3.12+ and 3.14).
-#
-# Use for reproducible clean-machine installs:
-#   py -m pip install -r requirements.txt -c constraints.txt
-# =============================================================================
+# Tested Windows 10/11 x64 dependency versions (Python 3.12 and 3.14).
+# Install with: py -m pip install -e ".[dev]" -c installer/constraints.txt
 
 bleak==3.0.2
 librosa==1.0.0

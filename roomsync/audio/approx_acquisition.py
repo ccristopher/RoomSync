@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
-from array import array
-from dataclasses import asdict
 import json
 import math
 import queue
 import threading
 import time
 import urllib.request
+from array import array
+from dataclasses import asdict
 
+from roomsync.audio.acquisition import MAX_SONG_S, AcquisitionExperiment, MetadataMonitor
 from roomsync.audio.cider import CiderClient
-from roomsync.engine.cache import TrackIdentity
 from roomsync.audio.loopback import process_snapshot, select_cider_tree
-from roomsync.audio.acquisition import AcquisitionExperiment, MetadataMonitor, MAX_SONG_S
+from roomsync.engine.cache import TrackIdentity
 
 
 class PlaybackEvents:

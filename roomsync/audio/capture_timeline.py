@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import time
 
-from roomsync.audio.capture import AudioPacket, AudioFeatureExtractor
+from roomsync.audio.capture import AudioFeatureExtractor, AudioPacket
 
 
 class SampleTimeline:

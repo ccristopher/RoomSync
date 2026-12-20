@@ -2,54 +2,46 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
+import queue
+import tempfile
+import threading
+import time
 import unittest
-from unittest.mock import patch, MagicMock
 import urllib.error
+from dataclasses import replace
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import MagicMock, Mock, patch
+from urllib.error import HTTPError
+
+from roomsync.audio import cider_compat as compat
+from roomsync.audio.acquisition import MetadataMonitor, Observation
 from roomsync.audio.cider import (
     AnimatedArtworkResolver,
-    CiderClient,
-    CiderTrack,
     CiderAuthError,
+    CiderClient,
     CiderConnectionError,
+    CiderTrack,
     extract_single_file_mp4_from_media_m3u8,
     parse_apple_music_album_url,
     select_avc1_variant_urls,
 )
-import hashlib
-from pathlib import Path
-import tempfile
-from unittest.mock import Mock
-from urllib.error import HTTPError
-from roomsync.audio import cider_compat as compat
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import threading
-import time
-from roomsync.audio.cider_compat import KNOWN_SPA_SHA256, MixingEvidence
-from roomsync.audio.acquisition import MetadataMonitor
-import queue
-from dataclasses import replace
 from roomsync.audio.cider_compat import (
-    CompatiblePlaybackEvents,
     COMPLETION,
     GAPLESS_START,
+    KNOWN_SPA_SHA256,
+    CompatiblePlaybackEvents,
+    MixingEvidence,
     incoming_completion,
 )
 from roomsync.engine.console import ConsoleReporter
-from roomsync.audio.acquisition import Observation
-from tests.fixtures import track
+
 from tests import test_generation as fixtures
-
-# --- test_cider ---
-
-"""
-tests.test_cider
-~~~~~~~~~~~~~~~~
-Unit tests for Cider Apple Music client integration, payload parsing,
-authentication security, and error handling.
-"""
+from tests.fixtures import track
 
 
 class TestCiderTrack(unittest.TestCase):
@@ -460,11 +452,6 @@ class TestAnimatedArtworkResolution(unittest.TestCase):
             self.assertFalse(resolver.peek_cached(err_t)[0])
 
 
-# --- test_cider_41 ---
-
-"""Sanitized Windows Cider 4.1 configuration, API, and transition contracts."""
-
-
 CONFIG = """connectivity:
   apiTokens:
   - name: Unrelated
@@ -600,9 +587,6 @@ class TransitionProof(unittest.TestCase):
         self.assertIsNone(mixing.proof(1.8))
 
 
-# --- test_cider_catalog_identity ---
-
-
 class TestCatalogIdentity(unittest.TestCase):
     def test_cider_play_params_catalog_id(self):
         track = CiderClient._parse_playback_payload(
@@ -628,23 +612,6 @@ class TestCatalogIdentity(unittest.TestCase):
             {"data": {"nowPlaying": {"name": "Test", "playParams": {"libraryId": "i.library-only"}}}}
         )
         self.assertIsNone(track.track_id)
-
-
-# --- test_cider_rpc_readiness ---
-
-"""Regression tests for Cider 4's CiderNode I5e/kur 30-second cache-poisoning bug.
-
-Cider 4's Node host (``CiderNode/index.js``) opens port 10767 immediately on
-startup—before WebView2 joins Socket.IO's ``private`` room and attaches
-``window.CiderApp.RPC``. Any ``/api/v2/*`` request sent during that window is
-deduplicated in ``kur`` behind a 30-second timeout promise whose EvaluateJS
-event was dropped to zero listeners, locking that route for 30 full seconds.
-
-``GET /api/v1/playback/is-playing`` bypasses ``I5e``/``kur`` completely, so
-gating ``MetadataMonitor``, ``MixingEvidence``, and ``CiderClient.get_playback``
-on ``probe_rpc_ready()`` prevents poisoning ``kur`` on cold boot and across
-Cider close/reopen cycles.
-"""
 
 
 class _FakeCiderNodeServer:
@@ -943,9 +910,6 @@ class TestCiderRpcReadinessGate(unittest.TestCase):
             self.assertEqual(srv.poisoned_v2_paths, [])
         finally:
             srv.close()
-
-
-# --- test_cider_transition_compat ---
 
 
 class Compatibility(unittest.TestCase):

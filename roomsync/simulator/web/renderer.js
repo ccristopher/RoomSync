@@ -40,9 +40,7 @@ void main() {
 }
 `;
 
-// ---------------------------------------------------------------------------
 // Main Photorealistic 3D Ray-Casted PBR Bedroom Fragment Shader
-// ---------------------------------------------------------------------------
 const SCENE_FRAG_SRC = `#version 300 es
 precision highp float;
 
@@ -90,9 +88,7 @@ const float H6076_H   = 0.89;
 const vec3 ZENGGE_POS = vec3(0.205, 0.370, -0.515);
 const vec3 ZENGGE_DIR = normalize(vec3(0.46, 0.72, -0.52));
 
-// ---------------------------------------------------------------------------
 // Procedural Noise & Knockdown Drywall Texture
-// ---------------------------------------------------------------------------
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -130,9 +126,7 @@ vec3 perturbDrywallNormal(vec3 n, vec2 uv, float strength) {
   return normalize(n - (t * hx + b * hy) * strength);
 }
 
-// ---------------------------------------------------------------------------
 // Analytical Ray-Primitive Intersectors
-// ---------------------------------------------------------------------------
 struct Hit {
   float t;
   vec3  n;
@@ -341,9 +335,7 @@ void hitBeam(vec3 ro, vec3 rd, vec3 a, vec3 b, vec2 hs, int mat, inout Hit best)
   hitBox(ro, rd, (a + b) * 0.5, vec3(len * 0.5 + hs.x, hs.y, hs.x), yaw, mat, best);
 }
 
-// ---------------------------------------------------------------------------
 // Complete Bedroom Scene Geometry (Calibrated to IMG_3725.MOV)
-// ---------------------------------------------------------------------------
 Hit traceScene(vec3 ro, vec3 rd) {
   Hit h;
   h.t = INF;
@@ -413,9 +405,7 @@ Hit traceScene(vec3 ro, vec3 rd) {
   return h;
 }
 
-// ---------------------------------------------------------------------------
 // Analytical Multi-Segment Fixture Lighting (All 23 Real Segments + Optics!)
-// ---------------------------------------------------------------------------
 
 vec3 sampleH6076(float t01) {
   float f = clamp(t01, 0.0, 1.0) * 6.0;
@@ -478,9 +468,7 @@ vec3 evaluateBedroomLighting(vec3 P, vec3 N, vec3 V, vec3 albedo, float roughnes
   // Light the horizontal surfaces without flattening fixture spill on the walls.
   totalDiff += albedo * vec3(1.0, 0.86, 0.72) * uRoomFill * (0.012 + 0.10 * max(N.y, 0.0));
 
-  // -------------------------------------------------------------------------
   // 1. GOVEE H6076 FLOOR LAMP (7 Individually Addressable Vertical Segments)
-  // -------------------------------------------------------------------------
   if (uH6076Bri > 0.002) {
     // Perceptual high-end shoulder keeps 100% vivid & realistic without clipping white
     float bri = (pow(uH6076Bri, 1.25) / (1.0 + 0.44 * uH6076Bri)) * 0.30;
@@ -508,9 +496,7 @@ vec3 evaluateBedroomLighting(vec3 P, vec3 N, vec3 V, vec3 albedo, float roughnes
     }
   }
 
-  // -------------------------------------------------------------------------
   // 2. GOVEE H617A LED STRIP (15 Individually Addressable Horizontal Segments)
-  // -------------------------------------------------------------------------
   if (uH617ABri > 0.002) {
     // Perceptual high-end shoulder keeps back-wall bias glow lush instead of blown out
     float bri = (pow(uH617ABri, 1.25) / (1.0 + 0.50 * uH617ABri)) * 0.29;
@@ -546,11 +532,9 @@ vec3 evaluateBedroomLighting(vec3 P, vec3 N, vec3 V, vec3 albedo, float roughnes
     }
   }
 
-  // -------------------------------------------------------------------------
   // 3. ZENGGE SUNSET PROJECTOR (3D Projective Crystal-Lens Corner Optics!)
   //    Full-spectrum [0, 255] RGB interior + authentic convex-lens corner arc
   //    folding cleanly across the 90-degree back-wall / right-wall corner!
-  // -------------------------------------------------------------------------
   if (uZenggeBri > 0.002) {
     vec3 fromProj = P - ZENGGE_POS;
     float dist = length(fromProj);
@@ -593,9 +577,7 @@ vec3 evaluateBedroomLighting(vec3 P, vec3 N, vec3 V, vec3 albedo, float roughnes
     }
   }
 
-  // -------------------------------------------------------------------------
   // 4. Subtle Soft Spill Light from the 3 Active Monitors onto Desk & Props
-  // -------------------------------------------------------------------------
   if (uMonitorDim > 0.01) {
     vec3 monPos = vec3(-0.14, 0.34, -0.38);
     vec3 toM = monPos - P;
@@ -611,9 +593,7 @@ vec3 evaluateBedroomLighting(vec3 P, vec3 N, vec3 V, vec3 albedo, float roughnes
     }
   }
 
-  // -------------------------------------------------------------------------
   // 5. Realistic Corner & Desk Contact Ambient Occlusion
-  // -------------------------------------------------------------------------
   float ao = 1.0;
   if (matId == 1) {
     // Darken subtle 90-degree vertical corners and desk/ceiling junctions
@@ -661,9 +641,7 @@ vec3 evaluateBedroomLighting(vec3 P, vec3 N, vec3 V, vec3 albedo, float roughnes
   return (totalDiff * ao) + totalSpec;
 }
 
-// ---------------------------------------------------------------------------
 // Authentic Monitor Screen Renderers (Matching IMG_3725.MOV Screens!)
-// ---------------------------------------------------------------------------
 float sdRBox(vec2 p, vec2 b, float r) {
   vec2 q = abs(p) - b + r;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
@@ -926,9 +904,7 @@ vec3 keyboardAlbedo(vec2 ku) {
   return mix(caseCol, cap, keyMask);
 }
 
-// ---------------------------------------------------------------------------
 // Main Pixel Entry
-// ---------------------------------------------------------------------------
 void main() {
   vec2 ndc = (vUv * 2.0 - 1.0);
   ndc.x *= uResolution.x / max(1.0, uResolution.y);
@@ -1071,9 +1047,7 @@ void main() {
 }
 `;
 
-// ---------------------------------------------------------------------------
 // Separable HDR Bloom Extract + Blur Shaders
-// ---------------------------------------------------------------------------
 const BLOOM_EXTRACT_FRAG = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -1106,9 +1080,7 @@ void main() {
 }
 `;
 
-// ---------------------------------------------------------------------------
 // ACES Filmic Tone Mapping + Optional Split-Wipe Final Composite Shader
-// ---------------------------------------------------------------------------
 const COMPOSITE_FRAG = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -1184,12 +1156,10 @@ void main() {
 }
 `;
 
-// ---------------------------------------------------------------------------
 // Camera Presets (Calibrated directly to IMG_3725.MOV angles!)
-// ---------------------------------------------------------------------------
 export const CAMERA_PRESETS = {
   desk_pov: {
-    label: "Desk POV (IMG_3725)",
+    label: 'Desk POV (IMG_3725)',
     yaw: 0.04,
     pitch: 0.09,
     dist: 1.88,
@@ -1197,7 +1167,7 @@ export const CAMERA_PRESETS = {
     fov: 55,
   },
   wide_alcove: {
-    label: "Wide Bedroom",
+    label: 'Wide Bedroom',
     yaw: 0.02,
     pitch: 0.11,
     dist: 2.24,
@@ -1205,7 +1175,7 @@ export const CAMERA_PRESETS = {
     fov: 58,
   },
   corner_optics: {
-    label: "Corner Optics",
+    label: 'Corner Optics',
     yaw: -0.32,
     pitch: 0.18,
     dist: 1.48,
@@ -1213,8 +1183,8 @@ export const CAMERA_PRESETS = {
     fov: 50,
   },
   lamp_hero: {
-    label: "H6076 + Back Wall",
-    yaw: 0.30,
+    label: 'H6076 + Back Wall',
+    yaw: 0.3,
     pitch: 0.09,
     dist: 1.76,
     target: [-0.46, 0.48, -0.44],
@@ -1267,8 +1237,8 @@ function makeDefaultLightState() {
   return {
     h6076Segs: Array.from({ length: 7 }, () => [0.15, 0.25, 0.65]),
     h6076Bri: 0.35,
-    h617aSegs: Array.from({ length: 15 }, () => [0.10, 0.35, 0.55]),
-    h617aBri: 0.30,
+    h617aSegs: Array.from({ length: 15 }, () => [0.1, 0.35, 0.55]),
+    h617aBri: 0.3,
     zenggeColor: [0.35, 0.18, 0.55],
     zenggeBri: 0.35,
   };
@@ -1314,18 +1284,24 @@ export class FixturePhotometricState {
   }
 
   step(dt, pwmSmoothingEnabled) {
-    const alpha = pwmSmoothingEnabled ? (1.0 - Math.exp(-dt / 0.065)) : 1.0;
+    const alpha = pwmSmoothingEnabled ? 1.0 - Math.exp(-dt / 0.065) : 1.0;
     const lerp = (a, b) => a + (b - a) * alpha;
     for (let i = 0; i < 7; i++) {
       for (let k = 0; k < 3; k++) {
-        this.current.h6076Segs[i][k] = lerp(this.current.h6076Segs[i][k], this.target.h6076Segs[i][k]);
+        this.current.h6076Segs[i][k] = lerp(
+          this.current.h6076Segs[i][k],
+          this.target.h6076Segs[i][k]
+        );
       }
     }
     this.current.h6076Bri = lerp(this.current.h6076Bri, this.target.h6076Bri);
 
     for (let i = 0; i < 15; i++) {
       for (let k = 0; k < 3; k++) {
-        this.current.h617aSegs[i][k] = lerp(this.current.h617aSegs[i][k], this.target.h617aSegs[i][k]);
+        this.current.h617aSegs[i][k] = lerp(
+          this.current.h617aSegs[i][k],
+          this.target.h617aSegs[i][k]
+        );
       }
     }
     this.current.h617aBri = lerp(this.current.h617aBri, this.target.h617aBri);
@@ -1344,12 +1320,16 @@ export class FixturePhotometricState {
 export class BedroomRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+    const gl = canvas.getContext('webgl2', {
+      antialias: false,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
     if (!gl) {
-      throw new Error("WebGL2 is required for the photorealistic bedroom simulator.");
+      throw new Error('WebGL2 is required for the photorealistic bedroom simulator.');
     }
     this.gl = gl;
-    this.useFloat = Boolean(gl.getExtension("EXT_color_buffer_float"));
+    this.useFloat = Boolean(gl.getExtension('EXT_color_buffer_float'));
     this.vao = gl.createVertexArray();
 
     this.sceneProg = createProgram(gl, VERT_SRC, SCENE_FRAG_SRC);
@@ -1374,15 +1354,26 @@ export class BedroomRenderer {
     // Subtle camera / eye auto-exposure state (prevents glaring blow-out at high brightness)
     this._exposure = 0.84;
     this._lastTimeS = null;
-    this._reducedMotionMq = typeof window !== "undefined" && window.matchMedia
-      ? window.matchMedia("(prefers-reduced-motion: reduce)")
-      : null;
+    this._reducedMotionMq =
+      typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
 
     // Live album artwork texture for the center Cider monitor
     this.hasArtwork = false;
     this.artworkTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.artworkTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([32, 34, 42, 255]));
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array([32, 34, 42, 255])
+    );
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -1407,47 +1398,54 @@ export class BedroomRenderer {
     const gl = this.gl;
     const sp = this.sceneProg;
     this.uScene = {
-      res: gl.getUniformLocation(sp, "uResolution"),
-      time: gl.getUniformLocation(sp, "uTime"),
-      camPos: gl.getUniformLocation(sp, "uCamPos"),
-      camTarget: gl.getUniformLocation(sp, "uCamTarget"),
-      fov: gl.getUniformLocation(sp, "uFov"),
-      h6076Segs: gl.getUniformLocation(sp, "uH6076Segs[0]"),
-      h6076Bri: gl.getUniformLocation(sp, "uH6076Bri"),
-      h617aSegs: gl.getUniformLocation(sp, "uH617ASegs[0]"),
-      h617aBri: gl.getUniformLocation(sp, "uH617ABri"),
-      zenggeColor: gl.getUniformLocation(sp, "uZenggeColor"),
-      zenggeBri: gl.getUniformLocation(sp, "uZenggeBri"),
-      accentA: gl.getUniformLocation(sp, "uAccentA"),
-      accentB: gl.getUniformLocation(sp, "uAccentB"),
-      songEnergy: gl.getUniformLocation(sp, "uSongEnergy"),
-      playProgress: gl.getUniformLocation(sp, "uPlayProgress"),
-      monitorDim: gl.getUniformLocation(sp, "uMonitorDim"),
-      roomFill: gl.getUniformLocation(sp, "uRoomFill"),
-      artworkTex: gl.getUniformLocation(sp, "uArtworkTex"),
-      hasArtwork: gl.getUniformLocation(sp, "uHasArtwork"),
+      res: gl.getUniformLocation(sp, 'uResolution'),
+      time: gl.getUniformLocation(sp, 'uTime'),
+      camPos: gl.getUniformLocation(sp, 'uCamPos'),
+      camTarget: gl.getUniformLocation(sp, 'uCamTarget'),
+      fov: gl.getUniformLocation(sp, 'uFov'),
+      h6076Segs: gl.getUniformLocation(sp, 'uH6076Segs[0]'),
+      h6076Bri: gl.getUniformLocation(sp, 'uH6076Bri'),
+      h617aSegs: gl.getUniformLocation(sp, 'uH617ASegs[0]'),
+      h617aBri: gl.getUniformLocation(sp, 'uH617ABri'),
+      zenggeColor: gl.getUniformLocation(sp, 'uZenggeColor'),
+      zenggeBri: gl.getUniformLocation(sp, 'uZenggeBri'),
+      accentA: gl.getUniformLocation(sp, 'uAccentA'),
+      accentB: gl.getUniformLocation(sp, 'uAccentB'),
+      songEnergy: gl.getUniformLocation(sp, 'uSongEnergy'),
+      playProgress: gl.getUniformLocation(sp, 'uPlayProgress'),
+      monitorDim: gl.getUniformLocation(sp, 'uMonitorDim'),
+      roomFill: gl.getUniformLocation(sp, 'uRoomFill'),
+      artworkTex: gl.getUniformLocation(sp, 'uArtworkTex'),
+      hasArtwork: gl.getUniformLocation(sp, 'uHasArtwork'),
     };
-    this.uExtract = { tex: gl.getUniformLocation(this.extractProg, "uTex") };
+    this.uExtract = { tex: gl.getUniformLocation(this.extractProg, 'uTex') };
     this.uBlur = {
-      tex: gl.getUniformLocation(this.blurProg, "uTex"),
-      dir: gl.getUniformLocation(this.blurProg, "uDir"),
+      tex: gl.getUniformLocation(this.blurProg, 'uTex'),
+      dir: gl.getUniformLocation(this.blurProg, 'uDir'),
     };
     const cp = this.compProg;
     this.uComp = {
-      sceneA: gl.getUniformLocation(cp, "uSceneA"),
-      bloomA: gl.getUniformLocation(cp, "uBloomA"),
-      sceneB: gl.getUniformLocation(cp, "uSceneB"),
-      bloomB: gl.getUniformLocation(cp, "uBloomB"),
-      splitX: gl.getUniformLocation(cp, "uSplitX"),
-      exposure: gl.getUniformLocation(cp, "uExposure"),
-      bloomStrength: gl.getUniformLocation(cp, "uBloomStrength"),
+      sceneA: gl.getUniformLocation(cp, 'uSceneA'),
+      bloomA: gl.getUniformLocation(cp, 'uBloomA'),
+      sceneB: gl.getUniformLocation(cp, 'uSceneB'),
+      bloomB: gl.getUniformLocation(cp, 'uBloomB'),
+      splitX: gl.getUniformLocation(cp, 'uSplitX'),
+      exposure: gl.getUniformLocation(cp, 'uExposure'),
+      bloomStrength: gl.getUniformLocation(cp, 'uBloomStrength'),
     };
   }
 
   _ensureTargets(w, h) {
     if (w === this._w && h === this._h && this.rtSceneA) return;
     const gl = this.gl;
-    for (const rt of [this.rtSceneA, this.rtSceneB, this.rtBloomA1, this.rtBloomA2, this.rtBloomB1, this.rtBloomB2]) {
+    for (const rt of [
+      this.rtSceneA,
+      this.rtSceneB,
+      this.rtBloomA1,
+      this.rtBloomA2,
+      this.rtBloomB1,
+      this.rtBloomB2,
+    ]) {
       if (rt) {
         gl.deleteFramebuffer(rt.fbo);
         gl.deleteTexture(rt.tex);
@@ -1457,8 +1455,8 @@ export class BedroomRenderer {
     this._h = h;
     const bw = Math.max(2, Math.floor(w * 0.5));
     const bh = Math.max(2, Math.floor(h * 0.5));
-    this.rtSceneA  = createRenderTarget(gl, w, h, this.useFloat);
-    this.rtSceneB  = createRenderTarget(gl, w, h, this.useFloat);
+    this.rtSceneA = createRenderTarget(gl, w, h, this.useFloat);
+    this.rtSceneB = createRenderTarget(gl, w, h, this.useFloat);
     this.rtBloomA1 = createRenderTarget(gl, bw, bh, this.useFloat);
     this.rtBloomA2 = createRenderTarget(gl, bw, bh, this.useFloat);
     this.rtBloomB1 = createRenderTarget(gl, bw, bh, this.useFloat);
@@ -1474,7 +1472,7 @@ export class BedroomRenderer {
 
     // Auto-adapt camera pullback in narrow 2-Way / 3-Way panes so H6076 + all 3 monitors + ZENGGE corner stay framed!
     const aspect = targetRt.w / Math.max(1, targetRt.h);
-    const aspectPull = aspect < 1.38 ? (1.38 / Math.max(0.55, aspect)) : 1.0;
+    const aspectPull = aspect < 1.38 ? 1.38 / Math.max(0.55, aspect) : 1.0;
     const effDist = camera.dist * Math.min(1.92, aspectPull);
 
     const cx = camera.target[0] + effDist * Math.sin(camera.yaw) * Math.cos(camera.pitch);
@@ -1502,7 +1500,12 @@ export class BedroomRenderer {
     gl.uniform1f(this.uScene.h6076Bri, lightState.h6076Bri);
     gl.uniform3fv(this.uScene.h617aSegs, this._buf15);
     gl.uniform1f(this.uScene.h617aBri, lightState.h617aBri);
-    gl.uniform3f(this.uScene.zenggeColor, lightState.zenggeColor[0], lightState.zenggeColor[1], lightState.zenggeColor[2]);
+    gl.uniform3f(
+      this.uScene.zenggeColor,
+      lightState.zenggeColor[0],
+      lightState.zenggeColor[1],
+      lightState.zenggeColor[2]
+    );
     gl.uniform1f(this.uScene.zenggeBri, lightState.zenggeBri);
 
     gl.uniform3fv(this.uScene.accentA, extras.accentA);
@@ -1613,7 +1616,8 @@ export class BedroomRenderer {
     const lumA = estimateRoomLum(lightA);
     const roomLum = dual ? Math.max(lumA, estimateRoomLum(lightB)) : lumA;
     const targetExposure = 0.85 / (1.0 + 0.34 * roomLum);
-    const dt = this._lastTimeS == null ? 0.016 : Math.max(0.0, Math.min(0.25, timeS - this._lastTimeS));
+    const dt =
+      this._lastTimeS == null ? 0.016 : Math.max(0.0, Math.min(0.25, timeS - this._lastTimeS));
     this._lastTimeS = timeS;
     if (this._reducedMotionMq?.matches) {
       this._exposure = targetExposure;

@@ -1,6 +1,4 @@
 """
-roomsync.maestro
-~~~~~~~~~~~~~~~~~~~~~~~~~~
 RoomSync Maestro — Concert Generator.
 
 Transforms audio feature profiles (`SongFeatureProfile`, optional
@@ -15,9 +13,14 @@ Zero network or model downloads.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any
 
+from roomsync.audio.feature_recorder import SongFeatureProfile
+from roomsync.audio.rhythm_analyzer import RhythmProfile
+from roomsync.audio.rich_feature_recorder import RichFeatureProfile
+from roomsync.engine.show_model import ChoreographyTimeline
 from roomsync.maestro.analyzer import (
     BarFrame,
     MetricGrid,
@@ -48,10 +51,6 @@ from roomsync.maestro.structure import (
     SongStructurePlan,
     StructureDramaturgyPlanner,
 )
-from roomsync.audio.feature_recorder import SongFeatureProfile
-from roomsync.audio.rhythm_analyzer import RhythmProfile
-from roomsync.audio.rich_feature_recorder import RichFeatureProfile
-from roomsync.engine.show_model import ChoreographyTimeline
 
 
 @dataclass
@@ -77,7 +76,7 @@ class MaestroShowResult:
     structure_plan: SongStructurePlan
     color_story: ColorStory
     scorecard: ShowQualityScorecard
-    polish_notes: List[str] = field(default_factory=list)
+    polish_notes: list[str] = field(default_factory=list)
 
 
 class MaestroConcertGenerator:
@@ -90,7 +89,7 @@ class MaestroConcertGenerator:
       5. DressRehearsalCritic -> Polished timeline + quantitative ShowQualityScorecard
     """
 
-    def __init__(self, config: Optional[MaestroConfig] = None) -> None:
+    def __init__(self, config: MaestroConfig | None = None) -> None:
         self.config = config or MaestroConfig()
         self.analyzer = MusicalScoreAnalyzer()
         self.planner = StructureDramaturgyPlanner()
@@ -110,14 +109,14 @@ class MaestroConcertGenerator:
     def generate(
         self,
         profile: SongFeatureProfile,
-        rich_profile: Optional[RichFeatureProfile] = None,
-        rhythm_profile: Optional[RhythmProfile] = None,
+        rich_profile: RichFeatureProfile | None = None,
+        rhythm_profile: RhythmProfile | None = None,
         song_id: str = "",
         song_name: str = "",
         artist: str = "",
-        palette_key: Optional[str] = None,
-        dynamic_palette: Optional[Dict[str, Any]] = None,
-        artwork_rgb: Optional[Sequence[Any]] = None,
+        palette_key: str | None = None,
+        dynamic_palette: dict[str, Any] | None = None,
+        artwork_rgb: Sequence[Any] | None = None,
     ) -> MaestroShowResult:
         # 1. Deep Musical Analysis
         musical_map = self.analyzer.analyze(
@@ -181,16 +180,16 @@ class MaestroConcertGenerator:
 
 def generate_concert_show(
     profile: SongFeatureProfile,
-    rich_profile: Optional[RichFeatureProfile] = None,
-    rhythm_profile: Optional[RhythmProfile] = None,
+    rich_profile: RichFeatureProfile | None = None,
+    rhythm_profile: RhythmProfile | None = None,
     *,
     song_id: str = "",
     song_name: str = "",
     artist: str = "",
     palette_key: str = "auto",
     density: str = "concert",
-    dynamic_palette: Optional[Dict[str, Any]] = None,
-    artwork_rgb: Optional[Sequence[Any]] = None,
+    dynamic_palette: dict[str, Any] | None = None,
+    artwork_rgb: Sequence[Any] | None = None,
 ) -> MaestroShowResult:
     """Convenience one-shot entry point for generating a Maestro concert show."""
     gen = MaestroConcertGenerator(MaestroConfig(palette_key=palette_key, density=density))

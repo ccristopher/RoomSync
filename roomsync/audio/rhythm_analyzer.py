@@ -1,6 +1,4 @@
 """
-roomsync.audio.rhythm_analyzer
-~~~~~~~~~~~~~~~~~~~~~~~~
 Pretrained ML Rhythm Analysis Provider (CPJKU Beat This!).
 
 Provides offline rhythm intelligence (beats, downbeats, bar boundaries, tempo estimation,
@@ -18,13 +16,13 @@ Features:
 from __future__ import annotations
 
 import json
-import math
 import logging
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-from pathlib import Path
+import math
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -49,10 +47,10 @@ class RhythmProfile:
 
     artist: str
     title: str
-    album: Optional[str] = None
+    album: str | None = None
     duration_s: float = 0.0
-    beats: List[float] = field(default_factory=list)
-    downbeats: List[float] = field(default_factory=list)
+    beats: list[float] = field(default_factory=list)
+    downbeats: list[float] = field(default_factory=list)
     estimated_bpm: float = 0.0
     median_ibi_s: float = 0.0
     std_ibi_ms: float = 0.0
@@ -60,15 +58,15 @@ class RhythmProfile:
     capture_duration_s: float = 0.0
     inference_duration_s: float = 0.0
     is_complete: bool = True
-    created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
     integrity: dict = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> RhythmProfile:
+    def from_dict(cls, data: dict[str, Any]) -> RhythmProfile:
         return cls(
             artist=data.get("artist", ""),
             title=data.get("title", ""),
@@ -95,7 +93,7 @@ class RhythmProfile:
 
     @classmethod
     def load_json(cls, path: str | Path) -> RhythmProfile:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         return cls.from_dict(data)
 
@@ -116,7 +114,7 @@ class RhythmProfile:
             for i, t in enumerate(values)
         )
 
-    def get_nearest_beat(self, time_s: float, max_distance_s: float = 0.12) -> Optional[Tuple[float, float]]:
+    def get_nearest_beat(self, time_s: float, max_distance_s: float = 0.12) -> tuple[float, float] | None:
         """
         Find the closest predicted beat to time_s within max_distance_s.
         Returns: (beat_time_s, delta_s) where delta_s = beat_time_s - time_s, or None.
@@ -131,7 +129,7 @@ class RhythmProfile:
             return nearest, delta
         return None
 
-    def get_nearest_downbeat(self, time_s: float, max_distance_s: float = 0.25) -> Optional[Tuple[float, float]]:
+    def get_nearest_downbeat(self, time_s: float, max_distance_s: float = 0.25) -> tuple[float, float] | None:
         """
         Find the closest predicted downbeat (bar start) to time_s within max_distance_s.
         Returns: (downbeat_time_s, delta_s) where delta_s = downbeat_time_s - time_s, or None.
@@ -163,7 +161,7 @@ class RhythmProfile:
         midpoint = (prev_b + next_b) / 2.0
         return bool(abs(time_s - midpoint) <= tolerance_s)
 
-    def get_bar_and_beat_index(self, time_s: float) -> Tuple[int, int]:
+    def get_bar_and_beat_index(self, time_s: float) -> tuple[int, int]:
         """
         Returns (bar_index, beat_within_bar_0_based) for a given timestamp.
         """
@@ -201,7 +199,7 @@ def analyze_waveform_in_memory(
     sample_rate: int,
     artist: str,
     title: str,
-    album: Optional[str] = None,
+    album: str | None = None,
     duration_s: float = 0.0,
     checkpoint_path: str = "final0",
     device: str = "cpu",

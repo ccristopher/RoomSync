@@ -5,37 +5,28 @@ from __future__ import annotations
 import shutil
 import tempfile
 import unittest
+from concurrent.futures import Future
+from copy import deepcopy
 from pathlib import Path
+from unittest.mock import AsyncMock, Mock
+
 from PIL import Image
+from roomsync.desktop.state_api import collect
+from roomsync.engine.album_art import KEYS, musical_levels, scene_levels
+from roomsync.engine.autopilot import Autopilot, OutputLease
+from roomsync.engine.choreography import ChoreographyTimeline
 from roomsync.engine.color_extract import (
+    ArtworkColorCache,
     extract_dominant_vibrant_color,
     rgb_to_hsl_hsv,
-    ArtworkColorCache,
 )
-from concurrent.futures import Future
-from unittest.mock import AsyncMock
-from roomsync.engine.autopilot import OutputLease
-from roomsync.desktop.state_api import collect
+from roomsync.hardware.unified import UnifiedLightingController
+
 from tests import test_controls as master
 from tests import test_controls as power
 from tests import test_controls as trim
-from tests.fixtures import track
-from copy import deepcopy
-from unittest.mock import Mock
-from roomsync.engine.album_art import musical_levels, scene_levels, KEYS
-from roomsync.engine.autopilot import Autopilot
-from roomsync.engine.choreography import ChoreographyTimeline
-from roomsync.hardware.unified import UnifiedLightingController
-from tests.fixtures import show
+from tests.fixtures import show, track
 from tests.test_controls import Light
-
-# --- test_color_extract ---
-
-"""
-tests.test_color_extract
-~~~~~~~~~~~~~~~~~~~~~~~~
-Unit tests for deterministic album artwork color extraction and caching.
-"""
 
 
 def _create_solid_image(r: int, g: int, b: int, size: tuple[int, int] = (64, 64)) -> Image.Image:
@@ -183,11 +174,6 @@ class TestArtworkCache(unittest.TestCase):
         # Reinstantiate new cache pointing to same directory (simulating restart)
         new_cache = ArtworkColorCache(cache_dir=self.tmp_path)
         self.assertEqual(new_cache.get_cached_color(test_url), rgb)
-
-
-# --- test_color_lock ---
-
-"""Color policy integration with mocked fixtures only."""
 
 
 def command(owner, color, reset=False):
@@ -352,11 +338,6 @@ class API(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIsNone(self.owner.fixture_color_locks["h6076"])
         self.assertEqual(self.owner.fixture_trims["h6076"], 100)
-
-
-# --- test_album_art_music ---
-
-"""verified show presentation, mocked metadata and fixtures only."""
 
 
 def timeline():

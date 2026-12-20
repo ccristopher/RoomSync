@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import asdict
 import queue
 import threading
 import time
+from dataclasses import asdict
 
 
 class MockReplay:
@@ -36,7 +36,7 @@ class MockReplay:
 
     async def _play(self):
         from roomsync.engine.cache import TrackIdentity
-        from roomsync.engine.choreography import ChoreographyTimeline, CiderTimelineClock, ChoreographyPlayer
+        from roomsync.engine.choreography import ChoreographyPlayer, ChoreographyTimeline, CiderTimelineClock
         from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
 
         controller = UnifiedLightingController(

@@ -61,5 +61,5 @@ jobs:
           if ($LASTEXITCODE) { throw 'Installed runtime failed to load' }
           & $python -c "import runpy, sys; m = runpy.run_path(sys.argv[1]); assert m['verified'](m['MODEL'])" "$app\model_setup.py"
           if ($LASTEXITCODE) { throw 'Model installation failed' }
-          & $python -m roomsync.desktop --dry-run --port 0 --smoke-test
+          & $python -m roomsync.desktop --dry-run --port 0 --smoke-test --headless
           if ($LASTEXITCODE) { throw 'Installed desktop smoke test failed' }

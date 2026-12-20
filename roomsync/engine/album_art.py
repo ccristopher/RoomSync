@@ -3,7 +3,6 @@
 from roomsync.engine.choreography import resolve_easing
 from roomsync.engine.effects import ActiveBloomEffect
 
-
 KEYS = ("h6076", "h617a", "zengge")
 
 

@@ -30,17 +30,17 @@ export class BeatMonitorSynth {
 
     // Warm sub-pad that swells with song energy
     const filter = this.ctx.createBiquadFilter();
-    filter.type = "lowpass";
+    filter.type = 'lowpass';
     filter.frequency.value = 420;
     this.padGain = this.ctx.createGain();
     this.padGain.gain.value = 0.0;
 
     this.padOsc1 = this.ctx.createOscillator();
-    this.padOsc1.type = "triangle";
+    this.padOsc1.type = 'triangle';
     this.padOsc1.frequency.value = 110.0;
 
     this.padOsc2 = this.ctx.createOscillator();
-    this.padOsc2.type = "sine";
+    this.padOsc2.type = 'sine';
     this.padOsc2.frequency.value = 164.81; // Perfect 5th
 
     this.padOsc1.connect(filter);
@@ -55,7 +55,7 @@ export class BeatMonitorSynth {
     this.enabled = Boolean(on);
     if (this.enabled) {
       this._ensureContext();
-      if (this.ctx && this.ctx.state === "suspended") {
+      if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume();
       }
     } else if (this.padGain && this.ctx) {
@@ -69,7 +69,7 @@ export class BeatMonitorSynth {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.type = "sine";
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(115, now);
     osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
     g.gain.setValueAtTime(0.45 * strength, now);
@@ -85,10 +85,10 @@ export class BeatMonitorSynth {
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
-    osc.type = "triangle";
+    osc.type = 'triangle';
     osc.frequency.setValueAtTime(isDownbeat ? 660 : 440, now);
     osc.frequency.exponentialRampToValueAtTime(220, now + 0.045);
-    g.gain.setValueAtTime((isDownbeat ? 0.18 : 0.10) * strength, now);
+    g.gain.setValueAtTime((isDownbeat ? 0.18 : 0.1) * strength, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
     osc.connect(g);
     g.connect(this.masterGain);
@@ -122,7 +122,9 @@ export class BeatMonitorSynth {
     // Check beat trigger
     const beats = loaded.beats || [];
     if (!beats.length) return;
-    let lo = 0, hi = beats.length - 1, idx = -1;
+    let lo = 0,
+      hi = beats.length - 1,
+      idx = -1;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
       if (beats[mid] <= timeS) {

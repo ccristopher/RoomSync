@@ -13,13 +13,12 @@ from __future__ import annotations
 
 import argparse
 import sys
-from typing import Optional
 
-from roomsync.maestro import MaestroConfig, MaestroConcertGenerator
 from roomsync.audio.feature_recorder import SongFeatureProfile
-from roomsync.engine.show_model import save_timeline_json
 from roomsync.audio.rhythm_analyzer import RhythmProfile
 from roomsync.audio.rich_feature_recorder import RichFeatureProfile
+from roomsync.engine.show_model import save_timeline_json
+from roomsync.maestro import MaestroConcertGenerator, MaestroConfig
 
 
 def _print_scorecard(title: str, sc) -> None:
@@ -46,7 +45,7 @@ def _print_scorecard(title: str, sc) -> None:
         print(f"  [!] {w}")
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="RoomSync Maestro Concert Generator (V6)")
     parser.add_argument("--profile", required=True, help="Path to SongFeatureProfile JSON")
     parser.add_argument("--rich-profile", default=None, help="Optional path to RichFeatureProfile JSON")

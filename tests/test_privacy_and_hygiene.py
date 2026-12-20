@@ -3,23 +3,30 @@
 from __future__ import annotations
 
 import asyncio
-from array import array
-from collections import deque
-from concurrent.futures import Future
-from contextlib import redirect_stdout
-from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
-from pathlib import Path
 import queue
 import socket
 import tempfile
 import threading
 import time
 import unittest
+from array import array
+from collections import deque
+from concurrent.futures import Future
+from contextlib import redirect_stdout
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from unittest.mock import patch
 from urllib.request import Request, urlopen
+
 from roomsync.audio.auto_generation import AutomaticGeneration
+from roomsync.audio.continuity import ProcessAudioPacket, ProcessSource
+from roomsync.audio.feature_recorder import SongFeatureProfile
+from roomsync.audio.profile_integrity import validate_profile
+from roomsync.audio.provisional_playback import ProvisionalCache
+from roomsync.audio.rhythm_analyzer import local_checkpoint
+from roomsync.desktop.state_api import StateAPI, collect
 from roomsync.engine import autopilot as autopilot_module
 from roomsync.engine.cache import (
     ShowCache,
@@ -27,24 +34,18 @@ from roomsync.engine.cache import (
     compatible_timeline,
 )
 from roomsync.engine.choreography import ChoreographyPlayer, SimulatedClock
+from roomsync.engine.effects import EffectConfig
+from roomsync.engine.power_control import PowerGate
+from roomsync.engine.show_model import ChoreographyCue as Cue
+from roomsync.engine.show_model import (
+    ChoreographyTimeline,
+    load_timeline_json,
+)
+from roomsync.engine.show_model import DeviceLightingTarget as DeviceColorTarget
+from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
 from roomsync.maestro.__main__ import main as maestro_cli_main
 from roomsync.maestro.analyzer import MusicalScoreAnalyzer
 from roomsync.maestro.critic import DressRehearsalCritic
-from roomsync.audio.feature_recorder import SongFeatureProfile
-from roomsync.engine.power_control import PowerGate
-from roomsync.audio.profile_integrity import validate_profile
-from roomsync.audio.rhythm_analyzer import local_checkpoint
-from roomsync.engine.effects import EffectConfig
-from roomsync.engine.show_model import (
-    ChoreographyCue as Cue,
-    ChoreographyTimeline,
-    DeviceLightingTarget as DeviceColorTarget,
-    load_timeline_json,
-)
-from roomsync.desktop.state_api import StateAPI, collect
-from roomsync.audio.continuity import ProcessAudioPacket, ProcessSource
-from roomsync.audio.provisional_playback import ProvisionalCache
-from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
 
 
 def _synthetic_complete_profile(

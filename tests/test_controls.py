@@ -1,40 +1,31 @@
 """RoomSync controls tests."""
 
 import asyncio
-import sys
-from concurrent.futures import Future
 import json
 import time
 import unittest
-import urllib.request
 import urllib.error
-from unittest.mock import Mock
-from roomsync.engine.autopilot import Autopilot
-from roomsync.engine.choreography import ChoreographyTimeline
-from roomsync.desktop.state_api import StateAPI, collect
-from roomsync.hardware.unified import UnifiedLightingController, MockUnifiedLight
-from tests.fixtures import track, show
-from tests import test_content_sync as provisional_fixtures
+import urllib.request
+from concurrent.futures import Future
 from copy import deepcopy
-from unittest.mock import AsyncMock
-from roomsync.engine.autopilot import OutputLease, scale_brightness
-from roomsync.engine.choreography import ChoreographyCue
-from roomsync.engine.effects import EffectConfig
-from roomsync.hardware.unified import ZenggeBleLight
-from roomsync.engine.autopilot import StaleOutput
-from roomsync.hardware.unified import (
-    H6076BleLight,
-    GoveeBleLight,
-)
-from tests import test_content_sync as provisional
+from unittest.mock import AsyncMock, Mock, patch
+
+from roomsync.desktop.state_api import StateAPI, collect
 from roomsync.engine.ambient import AmbientPalette
-from unittest.mock import patch
+from roomsync.engine.autopilot import Autopilot, OutputLease, StaleOutput, scale_brightness
+from roomsync.engine.choreography import ChoreographyCue, ChoreographyTimeline
+from roomsync.engine.effects import EffectConfig
+from roomsync.hardware.unified import (
+    GoveeBleLight,
+    H6076BleLight,
+    MockUnifiedLight,
+    UnifiedLightingController,
+    ZenggeBleLight,
+)
 
-mode_fixtures = fixtures = power = modes = master_fixtures = power_fixtures = sys.modules[__name__]
-
-# --- test_mode_control ---
-
-"""mocked metadata/output, no Cider, acquisition or fixture connections."""
+from tests import test_content_sync as provisional
+from tests import test_content_sync as provisional_fixtures
+from tests.fixtures import show, track
 
 
 class Cache:
@@ -306,11 +297,6 @@ class ProvisionalModes(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.runner.player)
 
 
-# --- test_master_control ---
-
-"""Master output policy with mocked adapters/metadata only; no native I/O."""
-
-
 class _MasterCache:
     def __init__(self, timeline):
         self.timeline = timeline
@@ -533,9 +519,9 @@ class MasterOutput(unittest.IsolatedAsyncioTestCase):
 
 
 class MasterAPI(unittest.IsolatedAsyncioTestCase):
-    asyncSetUp = mode_fixtures.Commands.asyncSetUp
-    asyncTearDown = mode_fixtures.Commands.asyncTearDown
-    post = mode_fixtures.Commands.post
+    asyncSetUp = Commands.asyncSetUp
+    asyncTearDown = Commands.asyncTearDown
+    post = Commands.post
 
     async def test_auth_validation_ack_snapshot_dedup_conflict_and_restart(self):
         headers = dict(self.headers, Authorization="Bearer " + self.api.token)
@@ -620,11 +606,6 @@ class ProvisionalMaster(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(d.last_brightness == 0 for d in self.devices))
         self.assertIsNone(owner.player)
         self.assertEqual(owner.master_brightness, 0)
-
-
-# --- test_power_control ---
-
-"""mocked power, playback and transport tests. No native connections."""
 
 
 class Light(MockUnifiedLight):
@@ -1101,9 +1082,9 @@ class Power(unittest.IsolatedAsyncioTestCase):
 
 
 class PowerAPI(unittest.IsolatedAsyncioTestCase):
-    asyncSetUp = fixtures.Commands.asyncSetUp
-    asyncTearDown = fixtures.Commands.asyncTearDown
-    post = fixtures.Commands.post
+    asyncSetUp = Commands.asyncSetUp
+    asyncTearDown = Commands.asyncTearDown
+    post = Commands.post
 
     async def test_security_validation_acceptance_snapshot_dedup_and_restart(self):
         headers = dict(self.headers, Authorization="Bearer " + self.api.token)
@@ -1248,7 +1229,7 @@ class NativeAdapters(unittest.IsolatedAsyncioTestCase):
             else:
                 self.assertTrue(any(e[0] == "color" for e in order[3:-1]))
 
-        # double_send / non-power-safe fixture falls back to 0% brightness without failing control.power.
+        # double_send / non-power-safe fixture falls back to 0% brightness without failing control.
         ds = Light("h6076")
         ds.double_send = True
         ds_ctrl = UnifiedLightingController([ds])
@@ -1310,14 +1291,9 @@ class ProvisionalPower(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(owner.automatic_generation)
 
 
-# --- test_chill ---
-
-"""mocked output and authenticated loopback API regressions."""
-
-
 class Output(unittest.IsolatedAsyncioTestCase):
-    asyncSetUp = power.Power.asyncSetUp
-    asyncTearDown = power.Power.asyncTearDown
+    asyncSetUp = Power.asyncSetUp
+    asyncTearDown = Power.asyncTearDown
 
     async def command(self, **values):
         f = Future()
@@ -1706,9 +1682,9 @@ class Output(unittest.IsolatedAsyncioTestCase):
 
 
 class API(unittest.IsolatedAsyncioTestCase):
-    asyncSetUp = modes.Commands.asyncSetUp
-    asyncTearDown = modes.Commands.asyncTearDown
-    post = modes.Commands.post
+    asyncSetUp = Commands.asyncSetUp
+    asyncTearDown = Commands.asyncTearDown
+    post = Commands.post
 
     def request(self, value=True, request_id="chill"):
         return dict(session_id=self.api.session, request_id=request_id, intent="set-chill", chill=value)
@@ -1772,10 +1748,10 @@ class API(unittest.IsolatedAsyncioTestCase):
 
 
 class Provisional(unittest.IsolatedAsyncioTestCase):
-    setUpClass = classmethod(modes.ProvisionalModes.setUpClass.__func__)
-    asyncSetUp = modes.ProvisionalModes.asyncSetUp
-    asyncTearDown = modes.ProvisionalModes.asyncTearDown
-    observe = modes.ProvisionalModes.observe
+    setUpClass = classmethod(ProvisionalModes.setUpClass.__func__)
+    asyncSetUp = ProvisionalModes.asyncSetUp
+    asyncTearDown = ProvisionalModes.asyncTearDown
+    observe = ProvisionalModes.observe
 
     async def test_chill_does_not_replace_content_session_or_player(self):
         await self.observe(track_id="provisional", duration_ms=20000, current_time_s=4)
@@ -1790,11 +1766,6 @@ class Provisional(unittest.IsolatedAsyncioTestCase):
             self.assertIs(self.runner.content_session, session)
             self.assertEqual(self.runner.content_serial, serial)
             self.assertEqual(self.runner.show_starts, starts)
-
-
-# --- test_fixture_trim ---
-
-"""Session trim policy; mocked adapters only, never native hardware."""
 
 
 def enqueue(owner, fixture, value):
@@ -1814,8 +1785,8 @@ def enqueue(owner, fixture, value):
 
 
 class TrimOutput(unittest.IsolatedAsyncioTestCase):
-    asyncSetUp = master_fixtures.MasterOutput.asyncSetUp
-    asyncTearDown = master_fixtures.MasterOutput.asyncTearDown
+    asyncSetUp = MasterOutput.asyncSetUp
+    asyncTearDown = MasterOutput.asyncTearDown
 
     async def trim(self, value, key="h6076"):
         future = enqueue(self.owner, key, value)
@@ -1977,11 +1948,11 @@ class TrimOutput(unittest.IsolatedAsyncioTestCase):
 
 
 class TrimPower(unittest.IsolatedAsyncioTestCase):
-    asyncSetUp = power_fixtures.Power.asyncSetUp
-    asyncTearDown = power_fixtures.Power.asyncTearDown
-    enqueue = power_fixtures.Power.enqueue
-    choose = power_fixtures.Power.choose
-    on = power_fixtures.Power.on
+    asyncSetUp = Power.asyncSetUp
+    asyncTearDown = Power.asyncTearDown
+    enqueue = Power.enqueue
+    choose = Power.choose
+    on = Power.on
 
     async def test_off_suppresses_trim_output_and_restores_segments_below_ceiling(self):
         await self.owner.lease.set_device_color_mask("h6076", 20, 30, 40, 3)
@@ -2002,11 +1973,11 @@ class TrimPower(unittest.IsolatedAsyncioTestCase):
 
 
 class TrimAPI(unittest.IsolatedAsyncioTestCase):
-    asyncTearDown = mode_fixtures.Commands.asyncTearDown
-    post = mode_fixtures.Commands.post
+    asyncTearDown = Commands.asyncTearDown
+    post = Commands.post
 
     async def asyncSetUp(self):
-        await mode_fixtures.Commands.asyncSetUp(self)
+        await Commands.asyncSetUp(self)
         self.owner.controller.devices.append(MockUnifiedLight("Lamp", "SIM", short_name="h6076"))
         self.owner.lease = OutputLease(self.owner)
         self.headers["X-RoomSync-Intent"] = "set-fixture-trim"
@@ -2058,11 +2029,6 @@ class TrimAPI(unittest.IsolatedAsyncioTestCase):
         await self.owner.render_step()
         self.assertTrue(future.done())
         self.assertEqual(self.owner.fixture_trims, {"h6076": 20})
-
-
-# --- test_fixture_connection ---
-
-"""Connection lifecycle uses mocked fixtures, without contacting hardware."""
 
 
 class Connections(unittest.IsolatedAsyncioTestCase):

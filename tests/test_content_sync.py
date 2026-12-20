@@ -1,55 +1,52 @@
 """RoomSync content sync tests."""
 
-from dataclasses import asdict, replace
-from array import array
-import unittest
-from unittest.mock import patch
-import numpy as np
-from roomsync.audio.approx_alignment import RATE, fingerprint
-from roomsync.audio.fast_sync import (
-    Candidate,
-    pcm_frames,
-    stride_frames,
-    short_match,
-    extract,
-    clock_at,
-    candidate_evidence,
-    independent_validation_start,
-)
-from roomsync.audio.content_sync import TimingGuard, observed_identity
-from roomsync.audio.cider import CiderTrack
-from roomsync.engine.cache import TrackIdentity
-from roomsync.audio.acquisition import Observation
-from roomsync.audio.continuity import ProcessAudioPacket, ProcessSource
-from pathlib import Path
-from contextlib import contextmanager
+import asyncio
+import json
+import queue
 import tempfile
-from unittest.mock import MagicMock
+import time
+import unittest
+from array import array
+from contextlib import contextmanager
+from copy import deepcopy
+from dataclasses import asdict, replace
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import numpy as np
+from roomsync.audio.acquisition import Observation
+from roomsync.audio.approx_alignment import RATE, fingerprint
+from roomsync.audio.approx_generation import store_bundle
+from roomsync.audio.cider import CiderTrack
 from roomsync.audio.content_sync import (
     PCM_FRAMES,
     ContentClock,
+    LivePlaybackEvents,
     SessionLock,
+    TimingGuard,
     discover_bundle,
     match_window,
+    observed_identity,
     validate_prior_evidence,
-    LivePlaybackEvents,
 )
-import asyncio
-from copy import deepcopy
-import json
-import queue
-import time
-from roomsync.engine.autopilot import Autopilot
-from roomsync.engine.cache import ShowCache, digest
-from roomsync.audio.approx_generation import store_bundle
+from roomsync.audio.continuity import ProcessAudioPacket, ProcessSource
+from roomsync.audio.fast_sync import (
+    Candidate,
+    candidate_evidence,
+    clock_at,
+    extract,
+    independent_validation_start,
+    pcm_frames,
+    short_match,
+    stride_frames,
+)
 from roomsync.audio.provisional_playback import ProvisionalCache, ProvisionalSession, handoff_safety
-from roomsync.engine.choreography import ChoreographyTimeline, ChoreographyPlayer
+from roomsync.engine.autopilot import Autopilot
+from roomsync.engine.cache import ShowCache, TrackIdentity, digest
+from roomsync.engine.choreography import ChoreographyPlayer, ChoreographyTimeline
 from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
-from tests.fixtures import track, show
 
-# --- test_fast_content_sync ---
-
-"""Authored controls for fast content sync; simulated sample coordinates are not live data."""
+from tests.fixtures import show, track
 
 
 def authored(seconds, seed):
@@ -231,11 +228,6 @@ class CaptureCoordinates(unittest.TestCase):
         self.assertEqual(reference["duration_ms"], 214357)
 
 
-# --- test_live_content_sync ---
-
-"""Authored deterministic synchronization cases; never presented as live evidence."""
-
-
 BLUE_REFERENCE = Path("experimental_cache/approximate-v1/c1fcee86afaf2f987a7d-9326d05772dd4c69a5525a870d2b0023.json")
 HAS_LIVE_REFERENCE = BLUE_REFERENCE.is_file()
 
@@ -342,8 +334,9 @@ class Locking(unittest.TestCase):
 
 class Guarding(unittest.TestCase):
     def setUp(self):
-        from roomsync.engine.cache import TrackIdentity
         from dataclasses import asdict
+
+        from roomsync.engine.cache import TrackIdentity
 
         self.track = CiderTrack(
             "Test", "Artist", "Album", "playing", duration_ms=60000, current_time_s=10.0, track_id="test"
@@ -380,6 +373,7 @@ class Guarding(unittest.TestCase):
 
     def test_duration_discrepancy_requires_explicit_value_and_preserves_reference(self):
         from dataclasses import asdict
+
         from roomsync.engine.cache import TrackIdentity
 
         saved = asdict(TrackIdentity.from_track(self.track))
@@ -412,7 +406,7 @@ class Guarding(unittest.TestCase):
 @unittest.skipUnless(HAS_LIVE_REFERENCE, "local-only generated reference bundle")
 class MockPlayer(unittest.IsolatedAsyncioTestCase):
     async def test_first_locked_step_reconstructs_and_revocation_stops_output(self):
-        from roomsync.engine.choreography import ChoreographyTimeline, ChoreographyPlayer
+        from roomsync.engine.choreography import ChoreographyPlayer, ChoreographyTimeline
         from roomsync.hardware.unified import MockUnifiedLight, UnifiedLightingController
 
         with single_blue_reference() as (_, bundle):
@@ -448,11 +442,6 @@ class MockPlayer(unittest.IsolatedAsyncioTestCase):
         finally:
             player.stop()
             await controller.disconnect_all()
-
-
-# --- test_provisional_playback ---
-
-"""Deterministic provisional playback lifecycle, exact-cache, and in-place handoff controls."""
 
 
 def bundle():

@@ -4,38 +4,38 @@ Reuse strict provisional eligibility/crop and the bounded Maestro analysis worke
 One analyzer and one active acquisition overlap; no completed-song queue.
 """
 
-from collections import deque
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
-from datetime import datetime, timezone
 import hashlib
 import json
 import logging
 import math
-from pathlib import Path
 import queue
 import statistics
 import threading
 import time
 import uuid
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+from datetime import UTC, datetime
+from pathlib import Path
 
-from roomsync.audio.approx_acquisition import ProvisionalAcquisition, estimated_crop
 from roomsync.audio.acquisition import MAX_SONG_S
+from roomsync.audio.approx_acquisition import ProvisionalAcquisition, estimated_crop
 from roomsync.audio.approx_alignment import fingerprint
-from roomsync.audio.approx_generation import supervised_analysis, store_bundle, save_simulator_pair
-from roomsync.engine.cache import TrackIdentity
-from roomsync.engine.artwork_identity import ArtworkSnapshots
+from roomsync.audio.approx_generation import save_simulator_pair, store_bundle, supervised_analysis
 from roomsync.audio.capture_drain import IsolatedPacketDrain
-from roomsync.audio.content_sync import qpc_domain_evidence
-from roomsync.audio.continuity import ProcessContinuityError, ProcessQpcContinuity
-from roomsync.audio.loopback import find_cider_root
 from roomsync.audio.cider_compat import (
-    CompatiblePlaybackEvents,
     COMPLETION,
     GAPLESS_START,
+    CompatiblePlaybackEvents,
     incoming_completion,
     incoming_gapless_start,
 )
+from roomsync.audio.content_sync import qpc_domain_evidence
+from roomsync.audio.continuity import ProcessContinuityError, ProcessQpcContinuity
+from roomsync.audio.loopback import find_cider_root
+from roomsync.engine.artwork_identity import ArtworkSnapshots
+from roomsync.engine.cache import TrackIdentity
 from roomsync.engine.console import ConsoleReporter
 
 logger = logging.getLogger(__name__)
@@ -607,7 +607,7 @@ class AutomaticGeneration:
 
     def _record(self, record):
         record = scalar_evidence(record)
-        record["recorded_at_utc"] = datetime.now(timezone.utc).isoformat()
+        record["recorded_at_utc"] = datetime.now(UTC).isoformat()
         record["capture_session_id"] = self.session_id
         self.records.append(record)
         outcome = dict(

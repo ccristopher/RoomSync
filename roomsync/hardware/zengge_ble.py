@@ -1,6 +1,4 @@
 """
-roomsync.hardware.zengge_ble
-~~~~~~~~~~~~~~~~~~~
 BLE client for ZENGGE / LEDnetWF sunset projector lamps (product 0x27 / Ctrl_Mini_RGBW).
 
 Protocol source & reverse-engineering basis
@@ -72,13 +70,13 @@ Key Protocol Discoveries for Product 0x27 (Ctrl_Mini_RGBW, BLE v5+):
 
 from __future__ import annotations
 
-from roomsync.engine.timing_diagnostics import lifecycle, ble_write
-
 import asyncio
 import colorsys
 import logging
 import time
-from typing import Optional, Tuple, Dict, Any, List
+from typing import Any
+
+from roomsync.engine.timing_diagnostics import ble_write, lifecycle
 
 try:
     from bleak import BleakClient, BleakScanner
@@ -97,9 +95,7 @@ except ImportError:  # pragma: no cover
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
 # GATT UUIDs & Constants
-# ---------------------------------------------------------------------------
 
 SERVICE_UUID = "0000ffff-0000-1000-8000-00805f9b34fb"
 CHAR_WRITE_UUID = "0000ff01-0000-1000-8000-00805f9b34fb"
@@ -115,9 +111,7 @@ DEFAULT_SCAN_TIMEOUT_S = 5.0
 DEFAULT_CONNECT_TIMEOUT_S = 10.0
 DEFAULT_WRITE_TIMEOUT_S = 5.0
 
-# ---------------------------------------------------------------------------
 # Packet Math & Checksum
-# ---------------------------------------------------------------------------
 
 
 def calculate_checksum(data: bytes | bytearray) -> int:
@@ -152,7 +146,7 @@ def wrap_command(raw_payload: bytes | bytearray, cmd_family: int = 0x0B, seq: in
     return packet
 
 
-def rgb_to_hsv(r: int, g: int, b: int) -> Tuple[int, int, int]:
+def rgb_to_hsv(r: int, g: int, b: int) -> tuple[int, int, int]:
     """Convert RGB (0-255) to HSV (hue 0-360, sat 0-100, val 0-100)."""
     r_f = max(0, min(255, r)) / 255.0
     g_f = max(0, min(255, g)) / 255.0
@@ -161,7 +155,7 @@ def rgb_to_hsv(r: int, g: int, b: int) -> Tuple[int, int, int]:
     return (int(round(h * 360)), int(round(s * 100)), int(round(v * 100)))
 
 
-def pack_hue_saturation(h: int, s: int) -> Tuple[int, int]:
+def pack_hue_saturation(h: int, s: int) -> tuple[int, int]:
     """
     Pack hue (0-360) and saturation (0-100) into two bytes:
       packed = (hue << 7) | sat
@@ -174,9 +168,7 @@ def pack_hue_saturation(h: int, s: int) -> Tuple[int, int]:
     return ((packed >> 8) & 0xFF, packed & 0xFF)
 
 
-# ---------------------------------------------------------------------------
 # Command Builders (Product 0x27 / BLE v5+ Unified Protocol)
-# ---------------------------------------------------------------------------
 
 
 def build_power_command(turn_on: bool, seq: int = 0) -> bytearray:
@@ -294,12 +286,10 @@ def build_state_query(seq: int = 0) -> bytearray:
     return wrap_command(raw_cmd, cmd_family=0x0A, seq=seq)
 
 
-# ---------------------------------------------------------------------------
 # Advertisement Decoding & Compatibility Check
-# ---------------------------------------------------------------------------
 
 
-def parse_zengge_manufacturer_data(manu_data: Dict[int, bytes]) -> Optional[Dict[str, Any]]:
+def parse_zengge_manufacturer_data(manu_data: dict[int, bytes]) -> dict[str, Any] | None:
     """
     Parse ZENGGE / LEDnetWF Format B advertisement manufacturer data.
 
@@ -372,7 +362,7 @@ def parse_zengge_manufacturer_data(manu_data: Dict[int, bytes]) -> Optional[Dict
     return None
 
 
-def parse_device_name_product_id(name: Optional[str]) -> Optional[int]:
+def parse_device_name_product_id(name: str | None) -> int | None:
     """Extract product ID from 20-character LEDnetWF name: LEDnetWF02002742D916 -> 0x0027."""
     if not name:
         return None
@@ -385,7 +375,7 @@ def parse_device_name_product_id(name: Optional[str]) -> Optional[int]:
     return None
 
 
-def verify_projector_compatibility(name: Optional[str], manu_parsed: Optional[Dict[str, Any]]) -> Tuple[bool, str]:
+def verify_projector_compatibility(name: str | None, manu_parsed: dict[str, Any] | None) -> tuple[bool, str]:
     """
     Strict protocol compatibility confirmation.
 
@@ -427,15 +417,13 @@ def verify_projector_compatibility(name: Optional[str], manu_parsed: Optional[Di
     return (False, f"Device name '{name}' does not match supported ZENGGE sunset projector.")
 
 
-# ---------------------------------------------------------------------------
 # Discovery Helpers
-# ---------------------------------------------------------------------------
 
 
-async def discover_sunset_projectors(timeout: float = DEFAULT_SCAN_TIMEOUT_S) -> List[Dict[str, Any]]:
+async def discover_sunset_projectors(timeout: float = DEFAULT_SCAN_TIMEOUT_S) -> list[dict[str, Any]]:
     """Scan for all advertising ZENGGE devices and report their parsed metadata."""
     logger.debug("Scanning for ZENGGE BLE devices (timeout=%.1f s)...", timeout)
-    discovered: List[Dict[str, Any]] = []
+    discovered: list[dict[str, Any]] = []
 
     devices = await BleakScanner.discover(timeout=timeout, return_adv=True)
     for ble_device, adv_data in devices.values():
@@ -462,15 +450,15 @@ async def discover_sunset_projectors(timeout: float = DEFAULT_SCAN_TIMEOUT_S) ->
 
 
 async def find_sunset_projector(
-    timeout: float = DEFAULT_SCAN_TIMEOUT_S, address: Optional[str] = None
-) -> Tuple[BLEDevice, Dict[str, Any]]:
+    timeout: float = DEFAULT_SCAN_TIMEOUT_S, address: str | None = None
+) -> tuple[BLEDevice, dict[str, Any]]:
     """
     Locate the target sunset projector immediately on first advertisement.
 
     Terminates scan instantly upon packet detection rather than waiting full timeout.
     """
-    found_device: Optional[BLEDevice] = None
-    found_adv: Optional[Any] = None
+    found_device: BLEDevice | None = None
+    found_adv: Any | None = None
 
     def _filter(d: BLEDevice, adv: Any) -> bool:
         nonlocal found_device, found_adv
@@ -520,9 +508,7 @@ async def find_sunset_projector(
     return device, info
 
 
-# ---------------------------------------------------------------------------
 # Device Controller
-# ---------------------------------------------------------------------------
 
 
 class ZenggeProjectorDevice:
@@ -542,7 +528,7 @@ class ZenggeProjectorDevice:
     ) -> None:
         if isinstance(target, BLEDevice):
             self._address = target.address
-            self._ble_device: Optional[BLEDevice] = target
+            self._ble_device: BLEDevice | None = target
         else:
             self._address = target
             self._ble_device = None
@@ -550,7 +536,7 @@ class ZenggeProjectorDevice:
         self._connect_timeout = connect_timeout
         self._write_timeout = write_timeout
         self._write_with_response = write_with_response
-        self._client: Optional[BleakClient] = None
+        self._client: BleakClient | None = None
         self._seq = 0
 
         # Timing metrics
@@ -603,14 +589,14 @@ class ZenggeProjectorDevice:
                 self.disconnect_time_ms = (time.perf_counter() - t0) * 1000.0
                 self._client = None
 
-    async def __aenter__(self) -> "ZenggeProjectorDevice":
+    async def __aenter__(self) -> ZenggeProjectorDevice:
         await self.connect()
         return self
 
     async def __aexit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         await self.disconnect()
 
-    def get_characteristic_properties(self, uuid: str = CHAR_WRITE_UUID) -> List[str]:
+    def get_characteristic_properties(self, uuid: str = CHAR_WRITE_UUID) -> list[str]:
         """Inspect GATT properties supported by the specified characteristic."""
         if not self.is_connected or not self._client:
             raise BleakError("Device not connected.")
@@ -642,7 +628,7 @@ class ZenggeProjectorDevice:
                 ble_write(self, self._client, CHAR_WRITE_UUID, raw_bytes, response=self._write_with_response),
                 timeout=self._write_timeout,
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             if self._write_with_response:
                 logger.debug("Write with response timed out; trying write without response fallback...")
                 await asyncio.wait_for(
