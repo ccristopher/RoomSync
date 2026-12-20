@@ -451,7 +451,7 @@ class GoveeBleDevice:
             try:
                 if self._client.is_connected:
                     await self._client.disconnect()
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 logger.debug("Disconnect error (ignored): %s", exc)
             finally:
                 self._client = None
@@ -550,7 +550,7 @@ class GoveeBleDevice:
                     await self._write(pkt, response=False, label="heartbeat")
                 consecutive_failures = 0
                 logger.debug("heartbeat sent")
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 consecutive_failures += 1
                 logger.warning("Heartbeat failed (%d): %s", consecutive_failures, exc)
                 if not self._client or not self._client.is_connected or consecutive_failures >= 3:

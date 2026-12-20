@@ -38,8 +38,8 @@ jobs:
 
       - name: Lint and format check
         run: |
-          python -m ruff check roomsync tests
-          python -m ruff format --check roomsync tests
+          python -m ruff check roomsync tests installer
+          python -m ruff format --check roomsync tests installer
 
       - name: Compile Python modules
         run: python -m compileall -q roomsync tests installer
@@ -71,6 +71,8 @@ jobs:
       - name: Type-check, test, and build UI
         working-directory: ui
         run: |
+          pnpm run format:check
+          pnpm run deadcode
           pnpm exec tsc --noEmit --noUnusedLocals --noUnusedParameters
           pnpm test
           pnpm run build
@@ -140,6 +142,7 @@ jobs:
         shell: python
         run: |
           import ast
+          import json
           import pathlib
           import re
           import subprocess
@@ -151,6 +154,37 @@ jobs:
               for f in subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0")
               if f
           ]
+          allowed_roots = {
+              ".gitattributes",
+              ".github",
+              ".gitignore",
+              "LICENSE",
+              "README.md",
+              "docs",
+              "installer",
+              "pyproject.toml",
+              "roomsync",
+              "tests",
+              "ui",
+          }
+          unexpected_roots = sorted({f.split("/", 1)[0] for f in files} - allowed_roots)
+          if unexpected_roots:
+              print("Unexpected top-level tracked entries:", unexpected_roots, file=sys.stderr)
+              sys.exit(1)
+
+          max_file_bytes = 300 * 1024
+          oversized_allowlist = {"docs/preview.webp"}
+          oversized = []
+          for f in files:
+              if f in oversized_allowlist:
+                  continue
+              p = pathlib.Path(f)
+              if p.is_file() and p.stat().st_size > max_file_bytes:
+                  oversized.append(f"{f} ({p.stat().st_size} bytes)")
+          if oversized:
+              print(f"Tracked files exceeding {max_file_bytes} bytes:", oversized, file=sys.stderr)
+              sys.exit(1)
+
           forbidden_prefixes = (
               "reports/",
               ".tmp/",
@@ -169,6 +203,12 @@ jobs:
               sys.exit(1)
 
           pyproject = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          py_version = pyproject.get("project", {}).get("version")
+          ui_version = json.loads(pathlib.Path("ui/package.json").read_text(encoding="utf-8")).get("version")
+          if py_version != ui_version:
+              print(f"Version mismatch: pyproject.toml={py_version!r} vs ui/package.json={ui_version!r}", file=sys.stderr)
+              sys.exit(1)
+
           for name, target in pyproject.get("project", {}).get("scripts", {}).items():
               mod_path = target.split(":", 1)[0].replace(".", "/")
               if not (pathlib.Path(mod_path + ".py").is_file() or pathlib.Path(mod_path, "__init__.py").is_file()):
@@ -182,9 +222,13 @@ jobs:
           mac_re = re.compile(r'\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b')
           allowed_macs = {"AA:BB:CC:DD:EE:FF", "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:03"}
           private_ip_re = re.compile(r'\b(?:192\.168|10\.\d+|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d+\.\d+\b')
+          banner_re = re.compile(r'^\s*(?:#|//|/\*)\s*(?:={4,}|-{6,}|\*{6,})', re.M)
+          emoji_re = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF]")
+          legacy_re = re.compile(r'milestone17|preserve-drama', re.I)
 
           path_leaks = []
           addr_leaks = []
+          style_violations = []
           for path in files:
               if path == ".github/workflows/ci.yml":
                   continue
@@ -202,25 +246,48 @@ jobs:
                           addr_leaks.append(f"{path}:{addr}")
                   for m in private_ip_re.finditer(txt):
                       addr_leaks.append(f"{path}:{m.group(0)}")
+              if path.endswith((".py", ".ts", ".tsx", ".js", ".css", ".md", ".ps1")):
+                  txt = raw.decode("utf-8", errors="ignore")
+                  if path.endswith((".py", ".ts", ".tsx", ".js", ".css", ".ps1")) and banner_re.search(txt):
+                      style_violations.append(f"banner:{path}")
+                  if emoji_re.search(txt):
+                      style_violations.append(f"emoji:{path}")
+                  if path.endswith(".py") and "# --- test_" in txt:
+                      style_violations.append(f"merge-marker:{path}")
+                  if not path.startswith("tests/") and legacy_re.search(txt):
+                      style_violations.append(f"legacy-token:{path}")
           if path_leaks:
               print("Local user-home paths found in tracked files:", path_leaks, file=sys.stderr)
               sys.exit(1)
           if addr_leaks:
               print("Hardcoded non-placeholder hardware addresses/IPs found:", addr_leaks, file=sys.stderr)
               sys.exit(1)
+          if style_violations:
+              print("Style or legacy-token violations:", style_violations, file=sys.stderr)
+              sys.exit(1)
 
-          show_model_tree = ast.parse(pathlib.Path("roomsync/engine/show_model.py").read_text(encoding="utf-8"))
-          forbidden_show_imports = {"bleak", "autopilot", "govee_ble", "h6076_ble", "zengge_ble", "govee_lan"}
-          for node in ast.walk(show_model_tree):
-              mods = []
-              if isinstance(node, ast.Import):
-                  mods = [a.name for a in node.names]
-              elif isinstance(node, ast.ImportFrom) and node.module:
-                  mods = [node.module]
-              for mod in mods:
-                  if any(bad in mod.split(".") for bad in forbidden_show_imports):
-                      print(f"Forbidden hardware/runtime import in show_model.py: {mod}", file=sys.stderr)
-                      sys.exit(1)
+          def check_forbidden_imports(py_path, forbidden):
+              tree = ast.parse(pathlib.Path(py_path).read_text(encoding="utf-8"))
+              for node in ast.walk(tree):
+                  mods = []
+                  if isinstance(node, ast.Import):
+                      mods = [a.name for a in node.names]
+                  elif isinstance(node, ast.ImportFrom) and node.module:
+                      mods = [node.module]
+                  for mod in mods:
+                      if any(bad in mod.split(".") for bad in forbidden):
+                          print(f"Forbidden import in {py_path}: {mod}", file=sys.stderr)
+                          sys.exit(1)
+
+          check_forbidden_imports(
+              "roomsync/engine/show_model.py",
+              {"bleak", "autopilot", "govee_ble", "h6076_ble", "zengge_ble", "govee_lan", "hardware", "desktop", "simulator"},
+          )
+          for path in files:
+              if path.startswith("roomsync/maestro/") and path.endswith(".py"):
+                  check_forbidden_imports(path, {"hardware", "desktop", "simulator", "bleak", "webview"})
+              elif path.startswith("roomsync/hardware/") and path.endswith(".py"):
+                  check_forbidden_imports(path, {"desktop", "simulator", "maestro", "webview"})
 
           link_re = re.compile(r'\[[^\]]*\]\(([^)]+)\)')
           broken_links = []

@@ -2,8 +2,8 @@ import type { ApiFixture, ApiSnapshot } from './api';
 import { SUPPORTED_SCHEMA_VERSION, StateApiError } from './api';
 import type { FixtureConfig, Output, RGB } from '../simulation/model';
 
-export type LiveSection = { name: string; time: number | null };
-export type LiveEvent = {
+type LiveSection = { name: string; time: number | null };
+type LiveEvent = {
   name: string;
   time: number | null;
   section: string | null;

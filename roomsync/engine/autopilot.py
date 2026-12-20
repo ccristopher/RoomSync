@@ -28,7 +28,7 @@ from roomsync.engine.console import ConsoleReporter
 from roomsync.engine.fixture_lifecycle import FixtureConnectionManager
 from roomsync.engine.power_control import PowerGate, StaleOutput, scale_brightness
 from roomsync.hardware.discovery import create_concert_controller
-from roomsync.hardware.lock import InstanceLock, hardware_session  # noqa: F401 (re-exported)
+from roomsync.hardware.lock import InstanceLock, hardware_session
 from roomsync.hardware.unified import UnifiedLightingController
 
 ROOT = Path(__file__).resolve().parents[2]

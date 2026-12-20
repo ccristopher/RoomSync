@@ -7,6 +7,9 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
+    "format": "prettier --config package.json --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"../roomsync/simulator/web/*.{js,css}\"",
+    "format:check": "prettier --config package.json --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"../roomsync/simulator/web/*.{js,css}\"",
+    "deadcode": "knip",
     "preview": "vite preview --host 127.0.0.1",
     "test": "tsx --test tests/atmosphere.test.ts tests/autopilot.test.ts tests/live.test.ts tests/master.test.ts tests/model.test.ts tests/power.test.ts tests/trim.test.ts"
   },
@@ -20,8 +23,15 @@
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "@vitejs/plugin-react": "5.0.4",
+    "knip": "^6.57.0",
+    "prettier": "^3.10.3",
     "tsx": "4.20.6",
     "typescript": "5.9.3",
     "vite": "7.1.12"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "printWidth": 100,
+    "trailingComma": "es5"
   }
 }

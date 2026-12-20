@@ -1,7 +1,7 @@
 export const STATE_ENDPOINT = '/api/v1/state';
 export const SUPPORTED_SCHEMA_VERSION = 1;
 
-export type ApiIdentity = {
+type ApiIdentity = {
   track_id?: string | null;
   title?: string | null;
   artist?: string | null;
@@ -20,7 +20,7 @@ export type ApiFixture = {
   physically_measured?: boolean;
   last_command?: Record<string, unknown> | null;
 } & Record<string, unknown>;
-export type ApiPower = {
+type ApiPower = {
   policy?: 'on' | 'off';
   revision?: number;
   dispatch?: string;

@@ -81,6 +81,8 @@ node --check roomsync/simulator/web/app.js
 node --check roomsync/simulator/web/renderer.js
 node --check roomsync/simulator/web/audio_preview.js
 
+pnpm --dir ui run format:check
+pnpm --dir ui run deadcode
 pnpm --dir ui exec tsc --noEmit --noUnusedLocals --noUnusedParameters
 pnpm --dir ui test
 pnpm --dir ui run build

@@ -25,7 +25,7 @@ export type FixtureConfig = {
   colorScope?: string | null;
   lastCommand?: Record<string, unknown> | null;
 };
-export type Voice = { color: RGB; level: number };
+type Voice = { color: RGB; level: number };
 export type Output = {
   id: string;
   connected: boolean;
@@ -75,7 +75,7 @@ const palette = (colors: string[], levels: number[]): Voice[] =>
   colors.map((c, i) => ({ color: rgb(c), level: levels[i] }));
 type Cue = Scene & { at: number; transition: number };
 // An illustrative 48-second excerpt, not an analysis of the named track.
-export const cues: Cue[] = [
+const cues: Cue[] = [
   {
     at: 0,
     name: 'First light',
