@@ -13,111 +13,131 @@ concurrency:
 
 jobs:
   python:
-    name: Python (Windows)
+    name: Python (${{ matrix.python-version }})
     runs-on: windows-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14"]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: "pip"
           cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
-            constraints.txt
+            pyproject.toml
+            installer/constraints.txt
 
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements-dev.txt -c constraints.txt
+          python -m pip install -e ".[dev]" -c installer/constraints.txt
 
-      - name: Lint Python
-        run: python -m ruff check roomsync tests setup.py
+      - name: Lint and format check
+        run: |
+          python -m ruff check roomsync tests
+          python -m ruff format --check roomsync tests
 
       - name: Compile Python modules
-        run: python -m compileall -q roomsync tests
+        run: python -m compileall -q roomsync tests installer
 
-      - name: Run hardware-free Python test suite
+      - name: Run hardware-free Python tests
         run: python -u -m unittest discover -v -s tests -p "test_*.py"
 
-  frontend:
-    name: Frontend (React + TypeScript)
+  ui-and-package:
+    name: UI & Package Smoke Test
     runs-on: windows-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: design/instrument-web-prototype
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v4
         with:
           version: 9.15.4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: "pnpm"
-          cache-dependency-path: design/instrument-web-prototype/pnpm-lock.yaml
+          cache-dependency-path: ui/pnpm-lock.yaml
 
-      - name: Install frontend dependencies
+      - name: Install UI dependencies
+        working-directory: ui
         run: pnpm install --frozen-lockfile
 
-      - name: Type-check TypeScript
-        run: pnpm exec tsc --noEmit --noUnusedLocals --noUnusedParameters
+      - name: Type-check, test, and build UI
+        working-directory: ui
+        run: |
+          pnpm exec tsc --noEmit --noUnusedLocals --noUnusedParameters
+          pnpm test
+          pnpm run build
 
-      - name: Run frontend unit tests
-        run: pnpm test
-
-      - name: Build production bundle
-        run: pnpm run build
+      - name: Check simulator JS syntax
+        run: |
+          node --check roomsync/simulator/web/app.js
+          node --check roomsync/simulator/web/renderer.js
+          node --check roomsync/simulator/web/audio_preview.js
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.14"
 
-      - name: Build wheel
-        working-directory: .
-        run: python -m pip wheel . --no-deps -w dist
-
-      - name: Verify wheel includes runtime assets
-        working-directory: .
+      - name: Build wheel and verify package contents
         shell: python
         run: |
+          import subprocess, sys
           from pathlib import Path
           from zipfile import ZipFile
 
-          with ZipFile(next(Path("dist").glob("*.whl"))) as wheel:
+          subprocess.check_call([sys.executable, "-m", "pip", "wheel", ".", "--no-deps", "-w", "dist"])
+          wheel_path = next(Path("dist").glob("*.whl"))
+          with ZipFile(wheel_path) as wheel:
               files = set(wheel.namelist())
           required = {
               "roomsync/roomsync.ico",
-              "roomsync/simulator_web/index.html",
-              "roomsync/simulator_web/renderer.js",
-              "roomsync/sample_timelines/concert_prototype.json",
-              "roomsync/bundled/dist/index.html",
-              "roomsync/bundled/features/beabadoobee_Estranged.json",
+              "roomsync/_ui/index.html",
+              "roomsync/_ui/fonts/instrument-sans-latin-400-normal.woff2",
+              "roomsync/samples/profile.json",
+              "roomsync/samples/rich_profile.json",
+              "roomsync/samples/rhythm_profile.json",
+              "roomsync/samples/concert_prototype.json",
+              "roomsync/simulator/web/index.html",
+              "roomsync/simulator/web/renderer.js",
           }
-          if required - files:
-              raise SystemExit(f"Missing wheel assets: {required - files}")
-          if not any(f.startswith("roomsync/bundled/dist/assets/") and f.endswith(".js") for f in files):
-              raise SystemExit("Missing desktop JavaScript")
+          missing = required - files
+          if missing:
+              raise SystemExit(f"Missing wheel assets: {missing}")
+          if not any(f.startswith("roomsync/_ui/assets/") and f.endswith(".js") for f in files):
+              raise SystemExit("Missing UI JavaScript bundle")
+          if any(f.startswith("tests/") or "__pycache__" in f for f in files):
+              raise SystemExit("Unexpected test or cache files in wheel")
+
+      - name: Smoke-test wheel from outside checkout
+        shell: pwsh
+        run: |
+          $venv = Join-Path $env:RUNNER_TEMP "roomsync-wheel-test"
+          $wheel = (Resolve-Path "dist/roomsync-*.whl").Path
+          python -m venv $venv
+          $py = Join-Path $venv "Scripts/python.exe"
+          & $py -m pip install -c installer/constraints.txt $wheel
+          Push-Location $env:RUNNER_TEMP
+          try {
+            & $py -m roomsync.desktop --dry-run --port 0 --smoke-test
+          } finally {
+            Pop-Location
+          }
 
   hygiene:
     name: Repository Hygiene
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Verify repository hygiene, privacy, links, and invariants
+      - name: Verify hygiene, privacy, links, and module invariants
         shell: python
         run: |
           import ast
@@ -137,7 +157,8 @@ jobs:
               ".tmp/",
               ".idea/",
               ".agents/",
-              "design/instrument-web-prototype/screenshots/",
+              "ui/screenshots/",
+              "roomsync/_ui/",
           )
           forbidden_exact = {"AGENTS.local.md", "skills-lock.json"}
           forbidden = [
@@ -148,7 +169,6 @@ jobs:
               print("Forbidden tracked artifacts:", forbidden[:20], file=sys.stderr)
               sys.exit(1)
 
-          # Verify pyproject.toml parses cleanly and all console scripts resolve
           pyproject = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
           for name, target in pyproject.get("project", {}).get("scripts", {}).items():
               mod_path = target.split(":", 1)[0].replace(".", "/")
@@ -170,7 +190,7 @@ jobs:
               if path == ".github/workflows/ci.yml":
                   continue
               try:
-                  raw = open(path, "rb").read()
+                  raw = pathlib.Path(path).read_bytes()
               except OSError:
                   continue
               if user_path_re.search(raw):
@@ -190,8 +210,7 @@ jobs:
               print("Hardcoded non-placeholder hardware addresses/IPs found:", addr_leaks, file=sys.stderr)
               sys.exit(1)
 
-          # Verify roomsync/show_model.py stays free of hardware/runtime imports
-          show_model_tree = ast.parse(pathlib.Path("roomsync/show_model.py").read_text(encoding="utf-8"))
+          show_model_tree = ast.parse(pathlib.Path("roomsync/engine/show_model.py").read_text(encoding="utf-8"))
           forbidden_show_imports = {"bleak", "autopilot", "govee_ble", "h6076_ble", "zengge_ble", "govee_lan"}
           for node in ast.walk(show_model_tree):
               mods = []
@@ -204,7 +223,6 @@ jobs:
                       print(f"Forbidden hardware/runtime import in show_model.py: {mod}", file=sys.stderr)
                       sys.exit(1)
 
-          # Verify internal relative markdown links resolve
           link_re = re.compile(r'\[[^\]]*\]\(([^)]+)\)')
           broken_links = []
           for path in files:

@@ -1,6 +1,6 @@
 """RoomSync: Localized ambient lighting synchronization."""
 
-from roomsync.transition import (
+from roomsync.engine.transition import (
     LightingTransitionEngine,
     TransitionStats,
     smoothstep,

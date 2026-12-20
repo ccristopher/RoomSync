@@ -1,3 +1,4 @@
+# Python
 __pycache__/
 *.py[cod]
 *.pyo
@@ -7,25 +8,29 @@ __pycache__/
 *.egg-info/
 dist/
 build/
-.env
-.venv
-.venv_ml
 .venv*
 venv/
 env/
+.ruff_cache/
 *.log
 
-# Local scratch, model caches, browser profiles, IDE config, and local agent files
+# Frontend / built UI bundle
+ui/node_modules/
+ui/*.tsbuildinfo
+ui/screenshots/
+roomsync/_ui/
+
+# Local scratch, editor, and agent files
 .tmp/
 .idea/
+.vscode/
 .Rhistory
 .agents/
 /AGENTS.local.md
 skills-lock.json
 
-# Generated diagnostic reports, visual captures, and runtime caches
+# Runtime caches and local diagnostics
 reports/
-design/instrument-web-prototype/screenshots/
 experimental_cache/
 timelines_auto/
 concert-failure.json
@@ -33,4 +38,3 @@ concert-failure.json
 acquisition-*.json
 outcome-*.json
 devices.json
-.ruff_cache/

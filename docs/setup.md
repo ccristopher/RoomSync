@@ -1,61 +1,53 @@
 # Set up RoomSync
 
-Install RoomSync on Windows 10 or 11 x64 from the [latest release](https://github.com/ccristopher/RoomSync/releases/latest). Open **RoomSync Demo** from the Start menu whenever you want to try the controls without hardware.
+Install RoomSync on Windows 10 or 11 x64 using **`RoomSyncSetup.exe`** from the [latest release](https://github.com/ccristopher/RoomSync/releases/latest). Open **RoomSync Demo** from the Start menu whenever you want to try the controls without hardware.
 
 - [Connect Cider](#connect-cider)
 - [Connect your lights](#connect-your-lights)
 - [Automatically generate a show](#automatically-generate-a-show)
-- [Advanced wheel installation](#advanced-wheel-installation)
+- [Running from source](#running-from-source)
 
 ## Connect Cider
 
 1. Start [Cider](https://cider.sh/).
-2. In **Cider → Settings → Connectivity**, grant **RoomSync** Playback permission. Also grant Audio for automatic show generation. Library is optional and enables animated cover lookup.
+2. In **Cider -> Settings -> Connectivity**, grant **RoomSync** Playback permission. Also grant Audio for automatic show generation. Library is optional and enables animated cover lookup.
 3. Open **RoomSync** from the Start menu. Play a song and check that RoomSync shows its title and playback progress.
 
-For advanced authorization, run the following in PowerShell after installing. Add `--library` to include animated covers, review the permission dialog in Cider, and restart RoomSync after approving.
+For guided authorization from PowerShell (add `--library` for animated covers):
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\RoomSync\runtime\python.exe" -m roomsync.cider_transition_compat --authorize
+& "$env:LOCALAPPDATA\Programs\RoomSync\runtime\python.exe" -m roomsync.audio.cider_compat --authorize
 ```
 
-RoomSync can discover its grant from Cider’s local configuration. For manual setup, set `CIDER_API_TOKEN` in the shell you launch RoomSync from. Use `CIDER_AUDIO_TOKEN` for a separate Playback + Audio grant. Keep credentials out of Git.
+Approve the permission dialog in Cider and restart RoomSync. RoomSync reads its grant from Cider's local configuration. For manual setup, set `CIDER_API_TOKEN` (and optionally `CIDER_AUDIO_TOKEN`) in the shell you launch RoomSync from. Keep credentials out of Git.
 
 ## Connect your lights
 
-1. Power on your fixtures, enable Bluetooth, and connect the H6076 and your PC to the same network if you use LAN.
-2. In PowerShell, discover fixtures and save their addresses.
+1. Power on your fixtures, enable Bluetooth, and connect the H6076 and your PC to the same network if using LAN.
+2. In PowerShell, discover fixtures and save their addresses:
 
    ```powershell
-   & "$env:LOCALAPPDATA\Programs\RoomSync\runtime\python.exe" -m roomsync.hardware_discovery --lan --save
+   & "$env:LOCALAPPDATA\Programs\RoomSync\runtime\python.exe" -m roomsync.hardware.discovery --lan --save
    ```
 
-3. Restart RoomSync and check the fixture status in the desktop app.
+3. Restart RoomSync and check fixture status in the desktop app.
 
-Device discovery writes `~/.roomsync/devices.json`. If discovery reports that the file is invalid, repair it or move it aside and try again. For manual overrides, use `ROOMSYNC_H6076_ADDRESS`, `ROOMSYNC_H617A_ADDRESS`, or `ROOMSYNC_ZENGGE_ADDRESS`. Set `ROOMSYNC_H6076_IP` to override the H6076 LAN address. The H6076 and H617A support seven and fifteen color segments respectively.
+Discovery writes `~/.roomsync/devices.json`. For manual overrides, set `ROOMSYNC_H6076_ADDRESS`, `ROOMSYNC_H617A_ADDRESS`, `ROOMSYNC_ZENGGE_ADDRESS`, or `ROOMSYNC_H6076_IP`. The H6076 supports 7 color segments and the H617A supports 15.
 
 ## Automatically generate a show
 
-1. Make sure Beat This! is set up. If setup was skipped or interrupted, open **Set up RoomSync Beat This!** from the Start menu. It installs the model once. The app analyzes captured audio on your PC, and raw audio is never saved to disk.
-2. In Cider, turn off **Automix**, **Crossfade**, and **crossfade on skip**. Cider 4.1.0.11126 reports some handoffs as crossfades. RoomSync uses the Audio grant and verifies the settings to interpret those events. Other Cider versions can play existing shows, but RoomSync may reject new captures at ambiguous transitions.
-3. Enable **Autopilot** in RoomSync. Play a track with no saved show from the start and let it play through without seeking. Check the Autopilot status for **Show ready**. Play the track again to verify that RoomSync uses the saved show.
+1. Make sure **Beat This!** is installed. If setup was skipped or interrupted, run **Set up RoomSync Beat This!** from the Start menu. Audio captured for analysis stays in RAM and is never saved to disk.
+2. In Cider, turn off **Automix**, **Crossfade**, and **crossfade on skip**. Cider 4.1.0.11126 reports some handoffs as crossfades; RoomSync uses the Audio grant and verifies those settings to interpret transitions safely.
+3. Enable **Autopilot** in RoomSync. Play an uncached track from the beginning without seeking. Once Autopilot reports **Show ready**, replaying the track uses the saved show.
 
-## Advanced wheel installation
+## Verifying the installer
 
-Download the wheel from the latest release. With Python 3.12 or newer, open PowerShell in the download folder and run:
-
-```powershell
-py -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\roomsync-0.1.2-py3-none-any.whl
-.\.venv\Scripts\roomsync-desktop.exe --dry-run
-```
-
-For live playback, launch `roomsync-desktop.exe` without `--dry-run`. Add `--simulator` to open the companion simulator. Substitute `.\.venv\Scripts\python.exe` for the installer Python path in the setup commands above.
-
-For live automatic generation, install the wheel with its ML extra into that same environment.
+GitHub attaches a native SHA-256 digest to every release asset on the Releases page and API. Compare your download in PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install ".\roomsync-0.1.2-py3-none-any.whl[ml]"
+Get-FileHash .\RoomSyncSetup.exe -Algorithm SHA256
 ```
 
-Download the [official Beat This! checkpoint](https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt) and place it at `~/.cache/torch/hub/checkpoints/beat_this-final0.ckpt`. The v0.1.2 model SHA-256 is `8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331`. The wheel includes both the desktop console and the simulator frontend.
+## Running from source
+
+Developers and advanced users can build and run RoomSync directly from source without the installer. See [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md) for setup, optional ML environment instructions, and checks.
