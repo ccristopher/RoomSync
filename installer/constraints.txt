@@ -1,0 +1,11 @@
+# Tested Windows 10/11 x64 dependency versions (Python 3.12 and 3.14).
+# Install with: py -m pip install -e ".[dev]" -c installer/constraints.txt
+
+bleak==3.0.2
+librosa==1.0.0
+numpy==2.5.4
+pillow==13.0.0
+pywebview==6.2.1
+scipy==1.18.1
+soundfile==0.14.0
+PyYAML==6.0.5

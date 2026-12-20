@@ -1,10 +1,11 @@
 """Install the official Beat This! checkpoint into the existing model cache."""
+
 import ctypes
 import hashlib
-from pathlib import Path
 import shutil
 import sys
 import tempfile
+from pathlib import Path
 from urllib.request import urlopen
 
 URL = "https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt"

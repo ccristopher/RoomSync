@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "roomsync"
 version = "0.1.2"
-description = "Windows RGB lighting synchronization instrument for music playback"
+description = "Local music-synced light shows for Cider on Windows."
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "PyYAML>=6.0.3,<7",
@@ -31,18 +32,27 @@ ml = [
 ]
 
 [project.scripts]
-roomsync-desktop = "roomsync.desktop:main"
-roomsync-autopilot = "roomsync.autopilot:main"
-roomsync-maestro = "roomsync.concert_generator.__main__:main"
-roomsync-discover = "roomsync.hardware_discovery:main"
-roomsync-simulator = "roomsync.concert_simulator:main"
+roomsync-desktop = "roomsync.desktop.app:main"
+roomsync-autopilot = "roomsync.engine.autopilot:main"
+roomsync-maestro = "roomsync.maestro.__main__:main"
+roomsync-discover = "roomsync.hardware.discovery:main"
+roomsync-simulator = "roomsync.simulator.server:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["roomsync*"]
 
 [tool.setuptools.package-data]
-roomsync = ["roomsync.ico", "sample_timelines/*.json", "simulator_web/*.js", "simulator_web/*.html", "simulator_web/*.css"]
+roomsync = [
+    "roomsync.ico",
+    "_ui/*",
+    "_ui/assets/*",
+    "_ui/fonts/*",
+    "samples/*.json",
+    "simulator/web/*.js",
+    "simulator/web/*.html",
+    "simulator/web/*.css",
+]
 
 [tool.ruff]
 target-version = "py312"
@@ -50,22 +60,20 @@ line-length = 120
 src = ["roomsync", "tests"]
 extend-exclude = [
     ".tmp",
-    ".venv",
-    ".venv_ml",
-    "design",
+    ".venv*",
+    "ui",
+    "roomsync/_ui",
     "experimental_cache",
     "reports",
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "W"]
+select = ["E", "F", "W", "I", "UP", "RUF100"]
 ignore = [
-    "E501",  # Long diagnostic strings, docstrings, and report formatting lines
-    "E701",  # Compact single-line guards in legacy state handlers
-    "E702",  # Compact semicolon statements in legacy modules
+    "E501",
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "roomsync/__init__.py" = ["F401"]
-"roomsync/autopilot.py" = ["F401"]
-"roomsync/concert_generator/__init__.py" = ["F401"]
+"roomsync/engine/autopilot.py" = ["F401"]
+"roomsync/maestro/__init__.py" = ["F401"]
