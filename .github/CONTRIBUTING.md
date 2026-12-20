@@ -14,7 +14,7 @@ Cider playback metadata and in-memory WASAPI loopback audio feed `roomsync/engin
 | `roomsync/audio/` | Cider client, RAM-only WASAPI loopback capture, feature recorders, Beat This! rhythm, content sync |
 | `roomsync/hardware/` | Unified controller, discovery CLI, instance lock, Govee H6076/H617A and ZENGGE drivers |
 | `roomsync/simulator/` | Live-mirror and standalone WebGL2 bedroom simulator |
-| `roomsync/samples/` | Synthetic `afterglow` sample profiles and prototype timeline |
+| `roomsync/samples/` | Synthetic `afterglow` sample profiles |
 
 ## Ground rules
 

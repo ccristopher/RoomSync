@@ -11,7 +11,6 @@ from roomsync.audio.capture import (
     CiderPlaybackExtrapolator,
 )
 from roomsync.engine.choreography import (
-    DEFAULT_CONCERT_PROTOTYPE_TIMELINE,
     ChoreographyCue,
     ChoreographyPlayer,
     ChoreographySection,
@@ -111,8 +110,38 @@ class TestChoreographyModels(unittest.TestCase):
         self.assertEqual(timeline.get_active_cue_at(20.0), c3)
         self.assertIsNone(timeline.get_active_cue_at(-1.0))
 
+    def _sample_timeline(self) -> ChoreographyTimeline:
+        return ChoreographyTimeline(
+            title="Sample Concert",
+            artist="RoomSync",
+            duration_s=30.0,
+            sections=[
+                ChoreographySection(name="Atmospheric Opening", start_s=0.0, end_s=10.0),
+                ChoreographySection(name="Chorus", start_s=10.0, end_s=20.0),
+                ChoreographySection(name="Outro", start_s=20.0, end_s=30.0),
+            ],
+            cues=[
+                ChoreographyCue(
+                    time_s=0.0,
+                    label="Intro",
+                    section="Atmospheric Opening",
+                    devices={
+                        "h6076": DeviceLightingTarget(color=(20, 40, 100), brightness=40),
+                        "h617a": DeviceLightingTarget(color=(10, 60, 120), brightness=35),
+                        "zengge": DeviceLightingTarget(color=(140, 60, 20), brightness=45),
+                    },
+                ),
+                ChoreographyCue(
+                    time_s=10.0,
+                    label="Drop",
+                    section="Chorus",
+                    devices={"h6076": DeviceLightingTarget(color=(255, 80, 120), brightness=95)},
+                ),
+            ],
+        )
+
     def test_json_roundtrip_serialization(self) -> None:
-        timeline = DEFAULT_CONCERT_PROTOTYPE_TIMELINE
+        timeline = self._sample_timeline()
         d = timeline.to_dict()
         restored = ChoreographyTimeline.from_dict(d)
 
@@ -134,12 +163,10 @@ class TestChoreographyModels(unittest.TestCase):
                 os.remove(tf_path)
 
     def test_format_timeline_preview_contains_required_sections(self) -> None:
-        preview = format_timeline_preview(DEFAULT_CONCERT_PROTOTYPE_TIMELINE)
+        preview = format_timeline_preview(self._sample_timeline())
         self.assertIn("Atmospheric Opening", preview)
-        self.assertIn("Restrained Musical Section", preview)
-        self.assertIn("Gradual Tension Buildup", preview)
-        self.assertIn("Coordinated Dramatic Moment", preview)
-        self.assertIn("Contrasting Calmer Section", preview)
+        self.assertIn("Chorus", preview)
+        self.assertIn("Outro", preview)
         self.assertIn("H6076", preview)
         self.assertIn("H617A", preview)
         self.assertIn("ZENGGE", preview)

@@ -463,7 +463,7 @@ def bundle():
     data["metadata"].update(
         experimental=True,
         diagnostic_partial=True,
-        executed_director_path="v5",
+        executed_director_path="v6",
         timing_quality="estimated-unverified",
         approximate_acquisition=provenance,
         input_integrity=dict(full_song_suitable=False, alignment=provenance),

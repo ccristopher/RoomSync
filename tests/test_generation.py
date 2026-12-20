@@ -1222,6 +1222,73 @@ class MemoryAndResourceBoundsTests(unittest.TestCase):
             self.assertEqual(len(take_a.window), 0)
             self.assertEqual(take_a.pcm_bytes, 0)
 
+    def test_load_bundle_accepts_maestro_v6_and_rejects_pre_maestro(self):
+        from roomsync.audio.approx_generation import SUPPORTED_ENGINES, load_bundle
+        from roomsync.engine.cache import digest
+
+        self.assertIn("roomsync-maestro", SUPPORTED_ENGINES)
+        self.assertIn("roomsync-maestro-v6", SUPPORTED_ENGINES)
+        self.assertNotIn("milestone17-production-v5-preserve-drama", SUPPORTED_ENGINES)
+
+        def write_bundle(path: Path, engine_name: str) -> None:
+            timeline = dict(
+                title="Song",
+                artist="Artist",
+                duration_s=10.0,
+                version="8.0",
+                cues=[dict(time_s=0.0, label="intro", devices={"h6076": dict(color=[20, 40, 80], brightness=50)})],
+                metadata=dict(
+                    track_id="t1",
+                    album="Album",
+                    experimental=True,
+                    diagnostic_partial=True,
+                    timing_quality="estimated-unverified",
+                    executed_director_path="v6",
+                    approximate_acquisition=dict(
+                        schema="approximate-boundary-v1",
+                        experimental=True,
+                        independently_certified_complete_song=False,
+                        selected_frames=480000,
+                        absolute_boundary_error_bound_s=None,
+                        crop_start_frame_in_window=0,
+                        method="test",
+                    ),
+                    input_integrity=dict(
+                        full_song_suitable=False,
+                        alignment=dict(
+                            schema="approximate-boundary-v1",
+                            experimental=True,
+                            independently_certified_complete_song=False,
+                            selected_frames=480000,
+                            absolute_boundary_error_bound_s=None,
+                            crop_start_frame_in_window=0,
+                            method="test",
+                        ),
+                    ),
+                ),
+            )
+            payload = dict(
+                schema="roomsync-approximate-show-v1",
+                engine=engine_name,
+                experimental=True,
+                independently_certified_complete_song=False,
+                identity=dict(track_id="t1", title="Song", artist="Artist", album="Album", duration_ms=10000),
+                provenance=timeline["metadata"]["input_integrity"]["alignment"],
+                timeline=timeline,
+                timeline_sha256=digest(timeline),
+                fingerprint=dict(schema="audio-fingerprint-v1"),
+            )
+            payload["bundle_sha256"] = digest(payload)
+            path.write_text(json.dumps(payload), encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bundle.json"
+            write_bundle(path, "roomsync-maestro-v6")
+            self.assertEqual(load_bundle(path)["engine"], "roomsync-maestro-v6")
+            write_bundle(path, "milestone17-production-v5-preserve-drama")
+            with self.assertRaises(ValueError):
+                load_bundle(path)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 from roomsync.audio.approx_alignment import fingerprint
 from roomsync.audio.approx_generation import (
-    ENGINE_V6,
+    ENGINE,
     analyze_provisional,
     load_bundle,
     store_bundle,
@@ -604,7 +604,6 @@ class TestMaestroAndAutopilotIntegration(unittest.TestCase):
             identity,
             provenance,
             rhythm_analyzer=_fake_rhythm,
-            director_version=6,
         )
         self.assertEqual(metrics["executed_director_path"], "v6")
         self.assertEqual(tl_dict["version"], "6.0")
@@ -615,7 +614,7 @@ class TestMaestroAndAutopilotIntegration(unittest.TestCase):
             cache_dir = Path(tmp) / "approximate-v1"
             bundle_path = store_bundle(identity, tl_dict, signs, provenance, directory=cache_dir)
             loaded = load_bundle(bundle_path)
-            self.assertEqual(loaded["engine"], ENGINE_V6)
+            self.assertEqual(loaded["engine"], ENGINE)
             validated = validate_reference(bundle_path)
             self.assertEqual(validated["timeline"]["version"], "6.0")
 

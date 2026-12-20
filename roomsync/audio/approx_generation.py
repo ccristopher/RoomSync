@@ -29,8 +29,7 @@ CACHE = (Path.home() / ".roomsync" if INSTALLED else ROOT / "experimental_cache"
 SCHEMA = "roomsync-approximate-show-v1"
 SIMULATOR_PAIR_SCHEMA = "roomsync-simulator-pair-v1"
 ENGINE = "roomsync-maestro"
-ENGINE_V6 = ENGINE
-SUPPORTED_ENGINES = (ENGINE,)
+SUPPORTED_ENGINES = (ENGINE, "roomsync-maestro-v6")
 
 
 def analyze_provisional(
@@ -41,7 +40,6 @@ def analyze_provisional(
     rhythm_analyzer=None,
     artwork_snapshot=None,
     dynamic_palette=None,
-    director_version=6,
     pair_out=None,
 ):
     """Isolated adapter to Maestro provisional show generation.
@@ -423,11 +421,11 @@ def analysis_job(process, limit_bytes):
     return kernel, handle
 
 
-def analysis_header(identity, provenance, frames, artwork_snapshot=None, dynamic_palette=None, director_version=6):
+def analysis_header(identity, provenance, frames, artwork_snapshot=None, dynamic_palette=None):
     """Small derived-only visual sidecar; recording provenance remains separate."""
     from roomsync.engine.artwork_identity import ArtworkSnapshot, identity_tuple
 
-    data = dict(identity=identity, provenance=provenance, frames=frames, director_version=int(director_version))
+    data = dict(identity=identity, provenance=provenance, frames=frames)
     if artwork_snapshot is not None:
         snapshot = ArtworkSnapshot.from_dict(artwork_snapshot.to_dict())
         if snapshot.identity != identity_tuple(identity):
@@ -465,7 +463,7 @@ def _resolve_ml_python(root: Path = ROOT) -> Path:
 
 
 def supervised_analysis(
-    samples, identity, provenance, *, cancel_event=None, artwork_snapshot=None, dynamic_palette=None, director_version=6
+    samples, identity, provenance, *, cancel_event=None, artwork_snapshot=None, dynamic_palette=None
 ):
     """One analysis + Windows launcher; RAM pipe; 4GiB commit / 300s limits."""
     python = _resolve_ml_python(ROOT)
@@ -482,7 +480,6 @@ def supervised_analysis(
         len(samples),
         artwork_snapshot,
         dynamic_palette=dynamic_palette,
-        director_version=director_version,
     )
     env = dict(os.environ, OMP_NUM_THREADS="2", MKL_NUM_THREADS="2", OPENBLAS_NUM_THREADS="2")
     creationflags = (0x00004000 | 0x08000000) if os.name == "nt" else 0
@@ -576,7 +573,6 @@ def worker():
         import torch
 
         torch.set_num_threads(2)
-        director_version = int(metadata.get("director_version", 6))
         pair_out = {}
         timeline, metrics = analyze_provisional(
             samples,
@@ -584,7 +580,6 @@ def worker():
             metadata["provenance"],
             artwork_snapshot=snapshot,
             dynamic_palette=dynamic_palette,
-            director_version=director_version,
             pair_out=pair_out,
         )
     del samples

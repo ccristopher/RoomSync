@@ -501,7 +501,7 @@ def discover_song_catalog(
     return entries
 
 
-# Dual-Engine Live Playback Harness (Actual ChoreographyPlayer x 2)
+# Live Playback Harness (ChoreographyPlayer)
 
 
 class _EngineRig:
@@ -1000,7 +1000,7 @@ class LiveAppMirror:
             if rev_str.startswith("6"):
                 mode_label = "Concert · Maestro"
             elif rev_str.startswith("5"):
-                mode_label = "Concert · Legacy"
+                mode_label = "Concert · Cached"
             else:
                 mode_label = "Concert Show"
         elif lighting_mode == "album-art-ambient":
@@ -1617,7 +1617,7 @@ class DesktopConsoleTailer:
             }
 
 
-class DualConcertSimulationEngine:
+class ConcertSimulationEngine:
     """
     Runs Maestro through RoomSync's actual playback engine in real time
     while mirroring a live RoomSync Desktop / Cider session at 30 Hz over SSE.
@@ -2201,11 +2201,11 @@ class DualConcertSimulationEngine:
 
 
 def create_simulator_server(
-    engine: DualConcertSimulationEngine,
+    engine: ConcertSimulationEngine,
     host: str = "127.0.0.1",
     port: int = 8765,
 ) -> ThreadingHTTPServer:
-    """Create a threaded HTTP + SSE server exposing the dual-engine simulator."""
+    """Create a threaded HTTP + SSE server exposing the 3D room simulator."""
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -2429,7 +2429,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     port = args.port if args.strict_port else _find_open_port(args.port)
-    engine = DualConcertSimulationEngine(
+    engine = ConcertSimulationEngine(
         app_url=args.app_url,
         enable_live_mirror=True,
         enable_cider_fallback=not args.no_cider,

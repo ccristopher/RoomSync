@@ -50,7 +50,6 @@ class TestShowModelExtraction(unittest.TestCase):
         self.assertIs(choreography.load_timeline_json, show_model.load_timeline_json)
         self.assertIs(choreography.save_timeline_json, show_model.save_timeline_json)
         self.assertIs(choreography.find_matching_timeline, show_model.find_matching_timeline)
-        self.assertIs(choreography.DEFAULT_CONCERT_PROTOTYPE_TIMELINE, show_model.DEFAULT_CONCERT_PROTOTYPE_TIMELINE)
         self.assertIs(choreography.format_timeline_preview, show_model.format_timeline_preview)
 
     def test_direct_show_model_instantiation_and_serialization(self) -> None:

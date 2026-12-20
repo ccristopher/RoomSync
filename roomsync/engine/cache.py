@@ -85,6 +85,57 @@ class ShowCache:
         self.directory = Path(directory)
         self.imported = 0
         self.rejected = 0
+        self._index_sig: tuple[tuple[str, int, int], ...] | None = None
+        self._index: dict[tuple[str, str, str, str], list[TrackIdentity]] = {}
+
+    def _dir_signature(self) -> tuple[tuple[str, int, int], ...]:
+        if not self.directory.is_dir():
+            return ()
+        entries: list[tuple[str, int, int]] = []
+        try:
+            with os.scandir(self.directory) as it:
+                for item in it:
+                    if not item.name.endswith(".json") or not item.is_file():
+                        continue
+                    try:
+                        st = item.stat()
+                    except OSError:
+                        continue
+                    if st.st_size <= 8 * 1024 * 1024:
+                        entries.append((item.name, st.st_mtime_ns, st.st_size))
+        except OSError:
+            return ()
+        entries.sort()
+        return tuple(entries)
+
+    def _ensure_index(self) -> None:
+        sig = self._dir_signature()
+        if sig == self._index_sig:
+            return
+        index: dict[tuple[str, str, str, str], list[TrackIdentity]] = {}
+        for name, _, _ in sig:
+            path = self.directory / name
+            try:
+                entry = json.loads(path.read_text(encoding="utf-8"))
+                stored = entry.get("identity")
+                if not isinstance(stored, dict):
+                    continue
+                stored_dur = stored.get("duration_ms")
+                if type(stored_dur) is not int or stored_dur <= 0:
+                    continue
+                candidate = TrackIdentity(
+                    stored["track_id"],
+                    stored["title"],
+                    stored["artist"],
+                    stored["album"],
+                    stored_dur,
+                )
+                key = (candidate.track_id, candidate.title, candidate.artist, candidate.album)
+                index.setdefault(key, []).append(candidate)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError):
+                continue
+        self._index = index
+        self._index_sig = sig
 
     def get(self, identity):
         if identity is None:
@@ -95,38 +146,13 @@ class ShowCache:
         return self._get_within_duration_tolerance(identity)
 
     def _get_within_duration_tolerance(self, identity):
-        if not self.directory.is_dir():
-            return None
-        for path in sorted(self.directory.glob("*.json")):
-            try:
-                if path.stat().st_size > 8 * 1024 * 1024:
-                    continue
-                entry = json.loads(path.read_text(encoding="utf-8"))
-                stored = entry.get("identity")
-                if not isinstance(stored, dict):
-                    continue
-                if (
-                    stored.get("track_id") != identity.track_id
-                    or stored.get("title") != identity.title
-                    or stored.get("artist") != identity.artist
-                    or stored.get("album") != identity.album
-                ):
-                    continue
-                stored_dur = stored.get("duration_ms")
-                if type(stored_dur) is not int or abs(stored_dur - identity.duration_ms) > DURATION_TOLERANCE_MS:
-                    continue
-                candidate = TrackIdentity(
-                    stored["track_id"],
-                    stored["title"],
-                    stored["artist"],
-                    stored["album"],
-                    stored_dur,
-                )
+        self._ensure_index()
+        candidates = self._index.get((identity.track_id, identity.title, identity.artist, identity.album), ())
+        for candidate in candidates:
+            if abs(candidate.duration_ms - identity.duration_ms) <= DURATION_TOLERANCE_MS:
                 timeline = self._get_exact(candidate)
                 if timeline is not None:
                     return timeline
-            except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError):
-                continue
         return None
 
     def _get_exact(self, identity):
@@ -181,6 +207,7 @@ class ShowCache:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(filename, self.directory / (identity.key + ".json"))
+            self._index_sig = None
         finally:
             if filename and Path(filename).exists():
                 Path(filename).unlink()

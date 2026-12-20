@@ -161,7 +161,7 @@ export function Atmosphere(props: Props) {
     (output) =>
       output.connected && output.color !== null && output.level !== null && output.level > 0
   );
-  const legacy = query.get('atmosphere') === 'legacy';
+  const staticMode = query.get('atmosphere') === 'static';
   const [fallback, setFallback] = useState(query.get('atmosphere') === 'fallback');
   const [hidden, setHidden] = useState(document.hidden);
   const [reduced, setReduced] = useState(
@@ -239,7 +239,8 @@ export function Atmosphere(props: Props) {
     window.addEventListener('unhandledrejection', failure);
     element?.addEventListener('webglcontextlost', lost, true);
     const check = window.setTimeout(() => {
-      if (!legacy && !hidden && !element?.querySelector('[data-paper-shader]')) setFallback(true);
+      if (!staticMode && !hidden && !element?.querySelector('[data-paper-shader]'))
+        setFallback(true);
     }, 1500);
     return () => {
       clearTimeout(check);
@@ -248,7 +249,7 @@ export function Atmosphere(props: Props) {
       document.removeEventListener('visibilitychange', visibility);
       element?.removeEventListener('webglcontextlost', lost, true);
     };
-  }, [hidden, legacy]);
+  }, [hidden, staticMode]);
   const press = useRef<{
     id: number;
     x: number;
@@ -434,7 +435,7 @@ export function Atmosphere(props: Props) {
       onContextMenu={(e) => e.preventDefault()}
     >
       <div ref={screen} className="atmosphere-screen" aria-hidden="true">
-        {legacy || fallback ? (
+        {staticMode || fallback ? (
           <StaticAtmosphere {...props} />
         ) : (
           !hidden && (

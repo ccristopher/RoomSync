@@ -103,7 +103,6 @@ jobs:
               "roomsync/samples/profile.json",
               "roomsync/samples/rich_profile.json",
               "roomsync/samples/rhythm_profile.json",
-              "roomsync/samples/concert_prototype.json",
               "roomsync/simulator/web/index.html",
               "roomsync/simulator/web/renderer.js",
           }

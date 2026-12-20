@@ -5,7 +5,7 @@ Verifies:
   - `SimulatorLightAdapter` exact `UnifiedLight` + `H617ABleLight` dict segment contract
     and full-spectrum [0, 255] RGB handling on ZENGGE (no gamut clamping).
   - `MasterSimClock` play/pause/seek/speed/scrub-step/external-audio lock.
-  - `DualConcertSimulationEngine` running TWO real `ChoreographyPlayer` +
+  - `ConcertSimulationEngine` running TWO real `ChoreographyPlayer` +
     `UnifiedLightingController` instances (Legacy + Maestro) in lockstep.
   - HTTP + SSE endpoints exposed by `create_simulator_server`.
 """
@@ -33,7 +33,7 @@ from roomsync.desktop.app import build_parser as build_desktop_parser
 from roomsync.engine.choreography import ChoreographyPlayer
 from roomsync.hardware.unified import UnifiedLightingController
 from roomsync.simulator.server import (
-    DualConcertSimulationEngine,
+    ConcertSimulationEngine,
     LiveAppMirror,
     MasterSimClock,
     SimulatorLightAdapter,
@@ -148,8 +148,8 @@ class TestMasterSimClock(unittest.TestCase):
         self.assertEqual(clk.seek_generation(), gen_before + 1)
 
 
-class TestDualConcertSimulationEngineAndServer(unittest.TestCase):
-    engine: DualConcertSimulationEngine
+class TestConcertSimulationEngineAndServer(unittest.TestCase):
+    engine: ConcertSimulationEngine
     server: object
     server_thread: threading.Thread
     base_url: str
@@ -157,7 +157,7 @@ class TestDualConcertSimulationEngineAndServer(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.engine = DualConcertSimulationEngine(
+        cls.engine = ConcertSimulationEngine(
             enable_live_mirror=False,
             enable_cider_fallback=False,
         )
@@ -511,7 +511,6 @@ class TestLiveAppMirrorAndDesktopFlags(unittest.TestCase):
             identity,
             provenance,
             rhythm_analyzer=fake_rhythm,
-            director_version=6,
             pair_out=pair_out,
         )
         self.assertEqual(metrics["executed_director_path"], "v6")
@@ -522,7 +521,7 @@ class TestLiveAppMirrorAndDesktopFlags(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             pairs_dir = Path(tmp) / "simulator-pairs"
-            engine = DualConcertSimulationEngine(
+            engine = ConcertSimulationEngine(
                 enable_live_mirror=False,
                 enable_cider_fallback=False,
                 pairs_dirs=[pairs_dir],

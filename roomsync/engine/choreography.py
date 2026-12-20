@@ -1,12 +1,10 @@
-"""
-First Concert Choreography Prototype.
+"""Real-time concert choreography timeline playback.
 
 Provides a monotonic timeline playback scheduler with seek handling, pause/resume,
 and stale cue skipping, along with timeline clocks (Monotonic, Simulated, and Cider).
 
 Core show-definition models (ChoreographyTimeline, ChoreographyCue, etc.) and
-serialization helpers are defined in `roomsync.engine.show_model` and re-exported here
-for full backward compatibility.
+serialization helpers live in `roomsync.engine.show_model`.
 """
 
 from __future__ import annotations
@@ -35,7 +33,6 @@ from roomsync.engine.effects import (
 
 # Re-export show-definition models, constants, and helpers from roomsync.engine.show_model
 from roomsync.engine.show_model import (
-    DEFAULT_CONCERT_PROTOTYPE_TIMELINE,
     EASING_MAP,
     ROLE_ACCENT_MOVEMENT,
     ROLE_BACKGROUND_SCENE,
@@ -77,7 +74,6 @@ __all__ = [
     "load_timeline_json",
     "save_timeline_json",
     "find_matching_timeline",
-    "DEFAULT_CONCERT_PROTOTYPE_TIMELINE",
     "format_timeline_preview",
     # Playback runtime machinery & clocks
     "TimelineClock",
@@ -1070,23 +1066,6 @@ class ChoreographyPlayer:
             base_brightness=base_brightness,
             label=cue.label,
         )
-        # V5 stores its selected contrast colors on the cue. The shared flash
-        # preset supplies white, so apply those selections only to these accents;
-        # explicit effect colors and unrelated preset callers retain precedence.
-        if (
-            self.timeline.metadata.get("executed_director_path") == "v5"
-            and cue.cue_type == "accent_flash"
-            and cfg.preset == "accent_flash"
-            and cue.accent_config is not None
-            and cue.accent_config.mode == "contrast"
-            and cfg.color is None
-            and "impact_color" not in cfg.params
-            and cfg.blackout_duration == 0.0
-            and isinstance(active_eff, ActiveImpactEffect)
-        ):
-            for dev, target in cue.devices.items():
-                if dev in active_eff.impact_colors and active_eff.targets_device(dev):
-                    active_eff.impact_colors[dev] = target.color
         if self.timeline.metadata.get("palette_coherent_effects"):
             color_id = self.timeline.metadata.get("color_identity")
             stage_pal = color_id.get("resolved_stage_palette") if isinstance(color_id, dict) else None

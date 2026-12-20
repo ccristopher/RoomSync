@@ -162,6 +162,31 @@ class CacheTests(unittest.TestCase):
         path.write_text(json.dumps(entry))
         self.assertIsNone(self.cache.get(self.identity))
 
+    def test_repeated_cache_misses_use_index_without_reparsing_disk(self):
+        self.assertTrue(self.seed())
+        # Warm the directory index with a single miss.
+        self.assertIsNone(self.cache.get(TrackIdentity("unknown-0", "Other", "Artist", "Album", 10000)))
+        orig_read_text = Path.read_text
+        reads = 0
+
+        def counting_read(self_path, *args, **kwargs):
+            nonlocal reads
+            reads += 1
+            return orig_read_text(self_path, *args, **kwargs)
+
+        with patch.object(Path, "read_text", counting_read):
+            for i in range(1, 6):
+                self.assertIsNone(self.cache.get(TrackIdentity(f"unknown-{i}", "Other", "Artist", "Album", 10000)))
+        self.assertEqual(reads, 0)
+
+        # Storing a new show invalidates the index immediately.
+        data = show()
+        data["metadata"]["track_id"] = "catalog-2"
+        data["duration_s"] = 12.048
+        self.assertTrue(self.seed(data))
+        nearby = TrackIdentity("catalog-2", "Song", "Artist", "Album", 12000)
+        self.assertIsNotNone(self.cache.get(nearby))
+
     def test_missing_strong_identity_stays_ambient(self):
         for values in (dict(track_id=None), dict(album=""), dict(duration_ms=None), dict(duration_ms=-1)):
             self.assertIsNone(TrackIdentity.from_track(track(**values)))

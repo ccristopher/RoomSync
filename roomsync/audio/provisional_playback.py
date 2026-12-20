@@ -31,7 +31,7 @@ def validate_reference(path):
     frames = provenance.get("selected_frames")
     if (
         bundle["timeline"].get("version") not in SUPPORTED_TIMELINES
-        or bundle["timeline"]["metadata"].get("executed_director_path") not in ("v5", "v6")
+        or bundle["timeline"]["metadata"].get("executed_director_path") != "v6"
         or not bundle["timeline"].get("cues")
         or bundle["timeline"]["metadata"].get("timing_quality") != "estimated-unverified"
         or provenance.get("schema") != "approximate-boundary-v1"
